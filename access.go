@@ -6,13 +6,15 @@ import (
 )
 
 type AccessControl struct {
-	adminSet map[int64]struct{}
-	adminIDs []int64
+	adminSet   map[int64]struct{}
+	adminIDs   []int64
+	allowedSet map[int64]struct{}
 }
 
-func NewAccessControl(primaryAdminID int64, rawAdminIDs string) *AccessControl {
+func NewAccessControl(primaryAdminID int64, rawAdminIDs string, rawAllowedIDs string) *AccessControl {
 	ac := &AccessControl{
-		adminSet: make(map[int64]struct{}),
+		adminSet:   make(map[int64]struct{}),
+		allowedSet: make(map[int64]struct{}),
 	}
 
 	ac.addAdmin(primaryAdminID)
@@ -27,6 +29,22 @@ func NewAccessControl(primaryAdminID int64, rawAdminIDs string) *AccessControl {
 			continue
 		}
 		ac.addAdmin(id)
+	}
+
+	for _, part := range strings.Split(rawAllowedIDs, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || id <= 0 {
+			continue
+		}
+		ac.allowedSet[id] = struct{}{}
+	}
+
+	for id := range ac.adminSet {
+		ac.allowedSet[id] = struct{}{}
 	}
 
 	return ac
@@ -45,6 +63,11 @@ func (ac *AccessControl) addAdmin(id int64) {
 
 func (ac *AccessControl) IsAdmin(id int64) bool {
 	_, exists := ac.adminSet[id]
+	return exists
+}
+
+func (ac *AccessControl) IsAllowed(id int64) bool {
+	_, exists := ac.allowedSet[id]
 	return exists
 }
 

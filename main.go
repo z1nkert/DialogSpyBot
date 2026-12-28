@@ -34,7 +34,7 @@ func main() {
 	if err != nil {
 		log.Fatal("YOUR_USER_ID must be int64:", err)
 	}
-	accessControl := NewAccessControl(yourUserID, os.Getenv("ADMIN_USER_IDS"))
+	accessControl := NewAccessControl(yourUserID, os.Getenv("ADMIN_USER_IDS"), os.Getenv("ALLOWED_USER_IDS"))
 
 	databaseURL := os.Getenv("DATABASE_URL")
 	if databaseURL == "" {

@@ -50,23 +50,43 @@ func handleCommandMessage(
 	}
 
 	if !isAdmin {
-		sendNotification(ctx, b, userID, guestRestrictedText())
-		return
+		if !access.IsAllowed(userID) {
+			sendNotification(ctx, b, userID, guestRestrictedText())
+			return
+		}
+		hasBusinessAccount, err := store.HasBusinessAccountForOwner(ctx, userID)
+		if err != nil {
+			log.Printf("failed to check business account for user %d: %v", userID, err)
+			sendNotification(ctx, b, userID, guestRestrictedText())
+			return
+		}
+		if !hasBusinessAccount {
+			sendNotification(ctx, b, userID, guestRestrictedText())
+			return
+		}
 	}
 
 	switch command {
 	case "/help":
-		sendNotification(ctx, b, userID, adminHelpText())
+		if isAdmin {
+			sendNotification(ctx, b, userID, adminHelpText())
+		} else {
+			sendNotification(ctx, b, userID, guestHelpText())
+		}
 	case "/stats":
-		handleStatsCommand(ctx, b, store, userID)
+		handleStatsCommand(ctx, b, store, userID, isAdmin)
 	case "/web":
+		if !isAdmin {
+			sendNotification(ctx, b, userID, guestRestrictedText())
+			return
+		}
 		handleWebCommand(ctx, b, userID, webPublicURL, webToken)
 	case "/chats":
-		handleChatsCommand(ctx, b, store, userID, args)
+		handleChatsCommand(ctx, b, store, userID, args, isAdmin)
 	case "/history":
-		handleHistoryCommand(ctx, b, store, userID, args)
+		handleHistoryCommand(ctx, b, store, userID, args, isAdmin)
 	case "/media":
-		handleMediaCommand(ctx, b, store, userID, args)
+		handleMediaCommand(ctx, b, store, userID, args, isAdmin)
 	default:
 		sendNotification(
 			ctx,
@@ -114,14 +134,25 @@ func handleWebCommand(
 	)
 }
 
-func handleStatsCommand(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID int64) {
-	messageCount, err := store.Count(ctx)
+func handleStatsCommand(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID int64, isAdmin bool) {
+	var messageCount int
+	var err error
+	if isAdmin {
+		messageCount, err = store.Count(ctx)
+	} else {
+		messageCount, err = store.CountForOwner(ctx, actorUserID)
+	}
 	if err != nil {
 		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения статистики: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
 		return
 	}
 
-	conversationCount, err := store.CountConversations(ctx)
+	var conversationCount int
+	if isAdmin {
+		conversationCount, err = store.CountConversations(ctx)
+	} else {
+		conversationCount, err = store.CountConversationsForOwner(ctx, actorUserID)
+	}
 	if err != nil {
 		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения статистики: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
 		return
@@ -146,6 +177,7 @@ func handleChatsCommand(
 	store *MessageStore,
 	actorUserID int64,
 	args []string,
+	isAdmin bool,
 ) {
 	limit := 20
 	if len(args) > 0 {
@@ -157,7 +189,13 @@ func handleChatsCommand(
 		limit = parsed
 	}
 
-	conversations, err := store.ListConversations(ctx, limit)
+	var conversations []ConversationSummary
+	var err error
+	if isAdmin {
+		conversations, err = store.ListConversations(ctx, limit)
+	} else {
+		conversations, err = store.ListConversationsForOwner(ctx, actorUserID, limit)
+	}
 	if err != nil {
 		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения диалогов: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
 		return
@@ -205,6 +243,7 @@ func handleHistoryCommand(
 	store *MessageStore,
 	actorUserID int64,
 	args []string,
+	isAdmin bool,
 ) {
 	if len(args) == 0 {
 		sendNotification(ctx, b, actorUserID, "Использование: <code>/history &lt;conversation_id&gt; [limit]</code>")
@@ -227,7 +266,13 @@ func handleHistoryCommand(
 		limit = parsed
 	}
 
-	conversation, found, err := store.ConversationByID(ctx, conversationID)
+	var conversation ConversationSummary
+	var found bool
+	if isAdmin {
+		conversation, found, err = store.ConversationByID(ctx, conversationID)
+	} else {
+		conversation, found, err = store.ConversationByIDForOwner(ctx, conversationID, actorUserID)
+	}
 	if err != nil {
 		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения диалога: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
 		return
@@ -237,7 +282,12 @@ func handleHistoryCommand(
 		return
 	}
 
-	history, err := store.HistoryByConversation(ctx, conversationID, limit)
+	var history []StoredMessage
+	if isAdmin {
+		history, err = store.HistoryByConversation(ctx, conversationID, limit)
+	} else {
+		history, err = store.HistoryByConversationForOwner(ctx, conversationID, actorUserID, limit)
+	}
 	if err != nil {
 		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения истории: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
 		return
@@ -304,6 +354,7 @@ func handleMediaCommand(
 	store *MessageStore,
 	actorUserID int64,
 	args []string,
+	isAdmin bool,
 ) {
 	if len(args) == 0 {
 		sendNotification(ctx, b, actorUserID, "Использование: <code>/media &lt;conversation_id&gt; [limit]</code>")
@@ -326,7 +377,13 @@ func handleMediaCommand(
 		limit = parsed
 	}
 
-	conversation, found, err := store.ConversationByID(ctx, conversationID)
+	var conversation ConversationSummary
+	var found bool
+	if isAdmin {
+		conversation, found, err = store.ConversationByID(ctx, conversationID)
+	} else {
+		conversation, found, err = store.ConversationByIDForOwner(ctx, conversationID, actorUserID)
+	}
 	if err != nil {
 		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения диалога: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
 		return
@@ -336,7 +393,12 @@ func handleMediaCommand(
 		return
 	}
 
-	items, err := store.MediaByConversation(ctx, conversationID, limit)
+	var items []StoredMessage
+	if isAdmin {
+		items, err = store.MediaByConversation(ctx, conversationID, limit)
+	} else {
+		items, err = store.MediaByConversationForOwner(ctx, conversationID, actorUserID, limit)
+	}
 	if err != nil {
 		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения медиа: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
 		return
@@ -399,7 +461,7 @@ func guestStartText() string {
 	return strings.TrimSpace(fmt.Sprintf(
 		`%s <b>Привет!</b>
 Этот бот работает в режиме мониторинга бизнес-диалогов.
-%s Для обычных пользователей доступна только команда <code>/start</code>.`,
+%s Для разрешённых пользователей доступны команды просмотра собственного архива. Нажми /help.`,
 		botStyle.Hello,
 		botStyle.Lock,
 	))
@@ -411,6 +473,22 @@ func guestRestrictedText() string {
 Для вашего аккаунта доступна только команда <code>/start</code>.`,
 		botStyle.Lock,
 	)
+}
+
+func guestHelpText() string {
+	return strings.TrimSpace(fmt.Sprintf(
+		`%s <b>Команды вашего архива</b>
+━━━━━━━━━━━━━━━
+<code>/start</code> - статус доступа
+<code>/help</code> - список команд
+<code>/stats</code> - статистика вашего архива
+<code>/chats [limit]</code> - ваши диалоги
+<code>/history &lt;conversation_id&gt; [limit]</code> - история вашего диалога
+<code>/media &lt;conversation_id&gt; [limit]</code> - медиа вашего диалога
+
+Доступны только Business-подключения, принадлежащие вашему Telegram-аккаунту.`,
+		botStyle.Spark,
+	))
 }
 
 func adminHelpText() string {
