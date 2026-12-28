@@ -313,12 +313,7 @@ func maybeBackupMediaOnReply(
 	if mediaType != "photo" && mediaType != "video" {
 		return
 	}
-	// По reply сохраняем только исчезающие фото/видео.
-	// Обычные фото/видео (без protected content) игнорируем.
-	if !msg.ReplyToMessage.HasProtectedContent {
-		return
-	}
-
+	
 	backupMessage := stored
 	backupMessage.MediaType = mediaType
 	backupMessage.MediaFileID = mediaFileID
