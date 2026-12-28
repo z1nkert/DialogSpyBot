@@ -13,7 +13,7 @@ type AccessControl struct {
 
 func NewAccessControl(primaryAdminID int64, rawAdminIDs string, rawAllowedIDs string) *AccessControl {
 	ac := &AccessControl{
-		adminSet: make(map[int64]struct{}),
+		adminSet:   make(map[int64]struct{}),
 		allowedSet: make(map[int64]struct{}),
 	}
 
@@ -33,12 +33,20 @@ func NewAccessControl(primaryAdminID int64, rawAdminIDs string, rawAllowedIDs st
 
 	for _, part := range strings.Split(rawAllowedIDs, ",") {
 		part = strings.TrimSpace(part)
-		if part == "" { continue }
+		if part == "" {
+			continue
+		}
 		id, err := strconv.ParseInt(part, 10, 64)
-		if err != nil || id <= 0 { continue }
+		if err != nil || id <= 0 {
+			continue
+		}
 		ac.allowedSet[id] = struct{}{}
 	}
-	for id := range ac.adminSet { ac.allowedSet[id] = struct{}{} }
+
+	for id := range ac.adminSet {
+		ac.allowedSet[id] = struct{}{}
+	}
+
 	return ac
 }
 
