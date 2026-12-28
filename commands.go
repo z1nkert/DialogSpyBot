@@ -50,6 +50,10 @@ func handleCommandMessage(
 	}
 
 	if !isAdmin {
+		if !access.IsAllowed(userID) {
+			sendNotification(ctx, b, userID, guestRestrictedText())
+			return
+		}
 		hasBusinessAccount, err := store.HasBusinessAccountForOwner(ctx, userID)
 		if err != nil {
 			log.Printf("failed to check business account for user %d: %v", userID, err)
@@ -457,7 +461,7 @@ func guestStartText() string {
 	return strings.TrimSpace(fmt.Sprintf(
 		`%s <b>Привет!</b>
 Этот бот работает в режиме мониторинга бизнес-диалогов.
-%s Для обычных пользователей доступна только команда <code>/start</code>.`,
+%s Для разрешённых пользователей доступны команды просмотра собственного архива. Нажми /help.`,
 		botStyle.Hello,
 		botStyle.Lock,
 	))
