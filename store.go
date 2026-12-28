@@ -103,11 +103,6 @@ func NewMessageStore(ctx context.Context, databaseURL string) (*MessageStore, er
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)
-			cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
-		var n int
-		return conn.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity").Scan(&n)
-	}
-
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
@@ -539,6 +534,192 @@ func (ms *MessageStore) MarkBackedUp(ctx context.Context, businessConnectionID s
 		return false, err
 	}
 	return tag.RowsAffected() > 0, nil
+}
+
+
+func (ms *MessageStore) HasBusinessAccountForOwner(ctx context.Context, ownerUserID int64) (bool, error) {
+	var exists bool
+	err := ms.db.QueryRow(ctx,
+		`SELECT EXISTS (
+			SELECT 1 FROM business_accounts
+			WHERE owner_user_id = $1
+		)`, ownerUserID,
+	).Scan(&exists)
+	return exists, err
+}
+
+func (ms *MessageStore) CountForOwner(ctx context.Context, ownerUserID int64) (int, error) {
+	var total int
+	err := ms.db.QueryRow(ctx,
+		`SELECT COUNT(*)
+		FROM messages m
+		JOIN business_accounts ba ON ba.business_connection_id = m.business_connection_id
+		WHERE ba.owner_user_id = $1`, ownerUserID,
+	).Scan(&total)
+	return total, err
+}
+
+func (ms *MessageStore) CountConversationsForOwner(ctx context.Context, ownerUserID int64) (int, error) {
+	var total int
+	err := ms.db.QueryRow(ctx,
+		`SELECT COUNT(*)
+		FROM conversations c
+		JOIN business_accounts ba ON ba.business_connection_id = c.business_connection_id
+		WHERE ba.owner_user_id = $1`, ownerUserID,
+	).Scan(&total)
+	return total, err
+}
+
+func (ms *MessageStore) ListConversationsForOwner(ctx context.Context, ownerUserID int64, limit int) ([]ConversationSummary, error) {
+	if limit <= 0 { limit = 20 }
+	if limit > 500 { limit = 500 }
+	rows, err := ms.db.Query(ctx,
+		`SELECT
+			c.id, c.business_connection_id, c.chat_id, c.chat_title,
+			COALESCE(c.chat_username, ''),
+			COUNT(m.id) AS message_count,
+			COUNT(m.id) FILTER (WHERE m.media_type IS NOT NULL) AS media_count,
+			MAX(m.updated_at) AS last_message_at,
+			COALESCE((
+				SELECT CASE
+					WHEN lm.is_deleted THEN '[deleted]'
+					WHEN lm.text <> '' THEN LEFT(lm.text, 80)
+					WHEN lm.caption <> '' THEN LEFT(lm.caption, 80)
+					WHEN lm.media_type IS NOT NULL THEN '[' || lm.media_type || ']'
+					ELSE '[empty]'
+				END
+				FROM messages lm
+				WHERE lm.conversation_id = c.id
+				ORDER BY lm.updated_at DESC, lm.id DESC
+				LIMIT 1
+			), '') AS preview
+		FROM conversations c
+		JOIN business_accounts ba ON ba.business_connection_id = c.business_connection_id
+		LEFT JOIN messages m ON m.conversation_id = c.id
+		WHERE ba.owner_user_id = $1
+		GROUP BY c.id
+		ORDER BY MAX(m.updated_at) DESC NULLS LAST, c.updated_at DESC
+		LIMIT $2`, ownerUserID, limit,
+	)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	out := make([]ConversationSummary, 0)
+	for rows.Next() {
+		var item ConversationSummary
+		var messageCount, mediaCount int64
+		if err := rows.Scan(&item.ID, &item.BusinessConnection, &item.ChatID,
+			&item.ChatTitle, &item.ChatUsername, &messageCount, &mediaCount,
+			&item.LastMessageAt, &item.LastPreview); err != nil {
+			return nil, err
+		}
+		item.MessageCount, item.MediaCount = int(messageCount), int(mediaCount)
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
+func (ms *MessageStore) ConversationByIDForOwner(ctx context.Context, conversationID, ownerUserID int64) (ConversationSummary, bool, error) {
+	row := ms.db.QueryRow(ctx,
+		`SELECT
+			c.id, c.business_connection_id, c.chat_id, c.chat_title,
+			COALESCE(c.chat_username, ''),
+			COUNT(m.id),
+			COUNT(m.id) FILTER (WHERE m.media_type IS NOT NULL),
+			MAX(m.updated_at),
+			COALESCE((
+				SELECT CASE
+					WHEN lm.is_deleted THEN '[deleted]'
+					WHEN lm.text <> '' THEN LEFT(lm.text, 80)
+					WHEN lm.caption <> '' THEN LEFT(lm.caption, 80)
+					WHEN lm.media_type IS NOT NULL THEN '[' || lm.media_type || ']'
+					ELSE '[empty]'
+				END
+				FROM messages lm
+				WHERE lm.conversation_id = c.id
+				ORDER BY lm.updated_at DESC, lm.id DESC LIMIT 1
+			), '')
+		FROM conversations c
+		JOIN business_accounts ba ON ba.business_connection_id = c.business_connection_id
+		LEFT JOIN messages m ON m.conversation_id = c.id
+		WHERE c.id = $1 AND ba.owner_user_id = $2
+		GROUP BY c.id`, conversationID, ownerUserID,
+	)
+	var item ConversationSummary
+	var messageCount, mediaCount int64
+	err := row.Scan(&item.ID, &item.BusinessConnection, &item.ChatID,
+		&item.ChatTitle, &item.ChatUsername, &messageCount, &mediaCount,
+		&item.LastMessageAt, &item.LastPreview)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) { return ConversationSummary{}, false, nil }
+		return ConversationSummary{}, false, err
+	}
+	item.MessageCount, item.MediaCount = int(messageCount), int(mediaCount)
+	return item, true, nil
+}
+
+func (ms *MessageStore) HistoryByConversationForOwner(ctx context.Context, conversationID int64, ownerUserID int64, limit int) ([]StoredMessage, error) {
+	if limit <= 0 { limit = 30 }
+	if limit > 500 { limit = 500 }
+	rows, err := ms.db.Query(ctx,
+		`SELECT
+			conversation_id, business_connection_id, chat_id,
+			COALESCE((SELECT chat_title FROM conversations WHERE id = messages.conversation_id), ''),
+			message_id, from_user_id, from_username, from_name, is_owner,
+			text, caption, media_type, media_file_id, media_filename, media_mime,
+			NULL::bytea AS media_bytes, reply_to_message_id, backed_up, is_deleted,
+			message_date, first_seen_at, updated_at, edited_at, deleted_at
+		FROM (
+			SELECT m.*
+			FROM messages m
+			JOIN conversations c ON c.id = m.conversation_id
+			JOIN business_accounts ba ON ba.business_connection_id = c.business_connection_id
+			WHERE m.conversation_id = $1 AND ba.owner_user_id = $2
+			ORDER BY m.message_date DESC, m.id DESC
+			LIMIT $3
+		) AS messages
+		ORDER BY message_date ASC, id ASC`, conversationID, ownerUserID, limit,
+	)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	out := make([]StoredMessage, 0)
+	for rows.Next() {
+		msg, err := scanStoredMessage(rows)
+		if err != nil { return nil, err }
+		out = append(out, msg)
+	}
+	return out, rows.Err()
+}
+
+func (ms *MessageStore) MediaByConversationForOwner(ctx context.Context, conversationID int64, ownerUserID int64, limit int) ([]StoredMessage, error) {
+	if limit <= 0 { limit = 10 }
+	if limit > 50 { limit = 50 }
+	rows, err := ms.db.Query(ctx,
+		`SELECT
+			m.conversation_id, m.business_connection_id, m.chat_id,
+			COALESCE(c.chat_title, ''),
+			m.message_id, m.from_user_id, m.from_username, m.from_name, m.is_owner,
+			m.text, m.caption, m.media_type, m.media_file_id, m.media_filename, m.media_mime,
+			m.media_bytes, m.reply_to_message_id, m.backed_up, m.is_deleted,
+			m.message_date, m.first_seen_at, m.updated_at, m.edited_at, m.deleted_at
+		FROM messages m
+		JOIN conversations c ON c.id = m.conversation_id
+		JOIN business_accounts ba ON ba.business_connection_id = c.business_connection_id
+		WHERE m.conversation_id = $1
+			AND ba.owner_user_id = $2
+			AND m.media_type IS NOT NULL
+			AND m.is_deleted = FALSE
+		ORDER BY m.message_date DESC, m.id DESC
+		LIMIT $3`, conversationID, ownerUserID, limit,
+	)
+	if err != nil { return nil, err }
+	defer rows.Close()
+	out := make([]StoredMessage, 0)
+	for rows.Next() {
+		msg, err := scanStoredMessage(rows)
+		if err != nil { return nil, err }
+		out = append(out, msg)
+	}
+	return out, rows.Err()
 }
 
 func (ms *MessageStore) Count(ctx context.Context) (int, error) {
