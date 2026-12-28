@@ -313,7 +313,6 @@ func maybeBackupMediaOnReply(
 	if mediaType != "photo" && mediaType != "video" {
 		return
 	}
-	
 	backupMessage := stored
 	backupMessage.MediaType = mediaType
 	backupMessage.MediaFileID = mediaFileID
