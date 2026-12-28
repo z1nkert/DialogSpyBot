@@ -103,8 +103,12 @@ func NewMessageStore(ctx context.Context, databaseURL string) (*MessageStore, er
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)
+			cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		var n int
+		return conn.QueryRow(ctx, "SELECT count(*) FROM pg_stat_activity").Scan(&n)
 	}
 
+	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("connect postgres: %w", err)
