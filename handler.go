@@ -80,65 +80,19 @@ func handleUpdate(
 
 	if update.EditedBusinessMessage != nil {
 		edited := update.EditedBusinessMessage
-		chatTitle := getChatTitle(edited.Chat)
-		userName := getUserName(edited.From)
-
-		original, exists, err := store.Get(
-			ctx,
-			edited.BusinessConnectionID,
-			edited.Chat.ID,
-			edited.ID,
-		)
-		if err != nil {
-			log.Printf("failed to load original message: %v", err)
-		}
-
 		if err := saveMessageSnapshot(ctx, b, store, edited, "edited", mediaMaxBytes); err != nil {
 			log.Printf("failed to save edited message: %v", err)
 		}
 
-		originalText := messageMainContent(original.Text, original.Caption)
-		editedText := messageMainContent(edited.Text, edited.Caption)
-
-		var notification string
-		if err == nil && exists && originalText != "" {
-			if originalText == editedText {
-				notification = fmt.Sprintf(
-					"✏️ <b>%s</b> | %s\n"+
-						"━━━━━━━━━━━━━━━\n"+
-						"<i>Сообщение отредактировано (текст не изменился)</i>",
-					userName,
-					chatTitle,
-				)
-			} else {
-				diffHTML := generatePrettyDiff(originalText, editedText)
-				notification = fmt.Sprintf(
-					"✏️ <b>%s</b> | %s\n"+
-						"━━━━━━━━━━━━━━━\n"+
-						"%s",
-					userName,
-					chatTitle,
-					diffHTML,
-				)
-			}
-		} else {
-			fallbackText := editedText
-			if fallbackText == "" {
-				if mediaType, _ := extractMediaFromMessage(edited); mediaType != "" {
-					fallbackText = "Медиа сообщение обновлено"
-				}
-			}
-
-			notification = fmt.Sprintf(
-				"✏️ <b>%s</b> | %s\n"+
-					"━━━━━━━━━━━━━━━\n"+
-					"%s",
-				userName,
-				chatTitle,
-				escapeHTML(fallbackText),
-			)
+		occurredAt := time.Now()
+		if edited.EditDate > 0 {
+			occurredAt = time.Unix(int64(edited.EditDate), 0)
 		}
-
+		notification := fmt.Sprintf(
+			"%s изменил(а) сообщение ✏️\\n<code>%s</code>",
+			formatEventActor(fullName(edited.From), edited.From.Username, edited.From.ID),
+			occurredAt.Local().Format("02.01.2006 15:04"),
+		)
 		notifyRecipientsByConnection(ctx, b, store, edited.BusinessConnectionID, notification)
 		return
 	}
