@@ -480,35 +480,60 @@ func guestRestrictedText() string {
 
 func guestHelpText() string {
 	return strings.TrimSpace(fmt.Sprintf(
-		`%s <b>ВАШ АРХИВ · КОМАНДЫ</b>
-────────────────────
-<code>/start</code> - статус доступа
-<code>/help</code> - список команд
-<code>/stats</code> - статистика вашего архива
-<code>/chats [limit]</code> - ваши диалоги
-<code>/history &lt;conversation_id&gt; [limit]</code> - история вашего диалога
-<code>/media &lt;conversation_id&gt; [limit]</code> - медиа вашего диалога
+		`%s <b>DIALOGSPY</b>
+<b>ЛИЧНЫЙ АРХИВ · МЕНЮ</b>
+━━━━━━━━━━━━━━━━━━
 
-Доступны только Business-подключения, принадлежащие вашему Telegram-аккаунту.`,
+<b>📊 МОЙ АРХИВ</b>
+<code>/stats</code>  — статистика
+<code>/chats</code>  — список диалогов
+
+<b>🔎 ПРОСМОТР</b>
+<code>/history ID</code>  — история переписки
+<code>/media ID</code>  — фото, видео и файлы
+
+<b>⚙️ ПОМОЩЬ</b>
+<code>/start</code>  — статус подключения
+<code>/help</code>  — это меню
+
+━━━━━━━━━━━━━━━━━━
+<b>ПРИМЕРЫ ИСПОЛЬЗОВАНИЯ</b>
+<code>/chats 20</code>
+<code>/history 3 50</code>
+<code>/media 3 10</code>
+
+<i>ID диалога можно найти в списке /chats.
+Отображаются только ваши Business-диалоги.</i>`,
 		botStyle.Spark,
 	))
 }
 
 func adminHelpText() string {
 	return strings.TrimSpace(fmt.Sprintf(
-		`%s <b>CONTROL CENTER · КОМАНДЫ</b>
-────────────────────
-<code>/start</code> - приветствие и статус доступа
-<code>/stats</code> - общая статистика БД
-<code>/web</code> - ссылка на веб-интерфейс
-<code>/chats [limit]</code> - список диалогов
-<code>/history &lt;conversation_id&gt; [limit]</code> - история сообщений
-<code>/media &lt;conversation_id&gt; [limit]</code> - последние фото/видео/файлы
+		`%s <b>DIALOGSPY</b>
+<b>CONTROL CENTER · ПАНЕЛЬ УПРАВЛЕНИЯ</b>
+━━━━━━━━━━━━━━━━━━
 
-Пример:
-<code>/chats 20</code>
-<code>/history 3 50</code>
-<code>/media 3 10</code>`,
+<b>📈 МОНИТОРИНГ</b>
+<code>/stats</code>  — общая статистика архива
+<code>/chats</code>  — список диалогов
+
+<b>🗂 ДАННЫЕ И АРХИВ</b>
+<code>/history ID</code>  — история сообщений
+<code>/media ID</code>  — фото, видео и файлы
+
+<b>🌐 ИНСТРУМЕНТЫ</b>
+<code>/web</code>  — открыть веб-панель
+<code>/start</code>  — статус бота
+<code>/help</code>  — справка
+
+━━━━━━━━━━━━━━━━━━
+<b>БЫСТРЫЕ ПРИМЕРЫ</b>
+<code>/chats 20</code>       <i>20 диалогов</i>
+<code>/history 3 50</code>  <i>50 сообщений из диалога №3</i>
+<code>/media 3 10</code>     <i>10 медиафайлов из диалога №3</i>
+
+<blockquote>💡 Сначала выполни /chats, чтобы узнать ID нужного диалога.</blockquote>`,
 		botStyle.Spark,
 	))
 }
