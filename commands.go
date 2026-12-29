@@ -23,8 +23,28 @@ func handleCommandMessage(
 	webToken string,
 ) {
 	text := strings.TrimSpace(msg.Text)
-	if text == "" || !strings.HasPrefix(text, "/") {
+	if text == "" {
 		return
+	}
+
+	// Persistent Telegram keyboard shortcuts. Keep slash commands available too.
+	switch strings.TrimSpace(text) {
+	case "💬 Мои диалоги":
+		text = "/chats"
+	case "📊 Статистика":
+		text = "/stats"
+	case "📁 Медиафайлы":
+		text = "/media"
+	case "🌐 Веб-панель":
+		text = "/web"
+	case "⚙️ Помощь":
+		text = "/help"
+	case "🏠 Главное меню":
+		text = "/start"
+	default:
+		if !strings.HasPrefix(text, "/") {
+			return
+		}
 	}
 
 	parts := strings.Fields(text)
