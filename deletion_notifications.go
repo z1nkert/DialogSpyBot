@@ -18,13 +18,15 @@ type deletedNotificationKey struct {
 	chatID               int64
 	senderID             int64
 	senderName           string
+	senderUsername       string
 }
 
 type deletedNotificationBatch struct {
 	bot         *bot.Bot
 	recipients  []int64
 	chatTitle   string
-	items       []string
+	count       int
+	occurredAt  time.Time
 	timer       *time.Timer
 }
 
@@ -38,7 +40,10 @@ func queueDeletedMessageNotification(b *bot.Bot, recipients []int64, chatTitle s
 		return
 	}
 
-	sender := strings.TrimSpace(storedSender(msg))
+	sender := strings.TrimSpace(msg.FromName)
+	if sender == "" {
+		sender = strings.TrimSpace(storedSender(msg))
+	}
 	if sender == "" {
 		sender = "Неизвестный отправитель"
 	}
@@ -47,32 +52,8 @@ func queueDeletedMessageNotification(b *bot.Bot, recipients []int64, chatTitle s
 		chatID:               msg.ChatID,
 		senderID:             msg.FromUserID,
 		senderName:           sender,
+		senderUsername:       msg.FromUsername,
 	}
-
-	content := strings.TrimSpace(msg.Text)
-	if content == "" {
-		content = strings.TrimSpace(msg.Caption)
-	}
-	if msg.MediaType != "" {
-		label := "Медиа"
-		switch msg.MediaType {
-		case "photo":
-			label = "Фото"
-		case "video":
-			label = "Видео"
-		case "file":
-			label = "Файл"
-		}
-		if content != "" {
-			content = "🖼 " + label + ": " + content
-		} else {
-			content = "🖼 " + label
-		}
-	}
-	if content == "" {
-		content = "Сообщение без текста"
-	}
-	item := fmt.Sprintf("• %s", escapeHTML(content))
 
 	deletedNotificationBatches.Lock()
 	batch := deletedNotificationBatches.items[key]
@@ -81,10 +62,11 @@ func queueDeletedMessageNotification(b *bot.Bot, recipients []int64, chatTitle s
 			bot:        b,
 			recipients: append([]int64(nil), recipients...),
 			chatTitle:  chatTitle,
+			occurredAt: time.Now(),
 		}
 		deletedNotificationBatches.items[key] = batch
 	}
-	batch.items = append(batch.items, item)
+	batch.count++
 	if batch.timer != nil {
 		batch.timer.Stop()
 	}
@@ -102,28 +84,33 @@ func flushDeletedNotificationBatch(key deletedNotificationKey) {
 		return
 	}
 	delete(deletedNotificationBatches.items, key)
-	items := append([]string(nil), batch.items...)
+	count := batch.count
 	deletedNotificationBatches.Unlock()
 
-	if len(items) == 0 {
+	if count == 0 {
 		return
 	}
-	var body strings.Builder
-	fmt.Fprintf(&body,
-		"🗑 <b>Удалены сообщения</b>\n"+
-			"━━━━━━━━━━━━━━━\n"+
-			"<b>Чат:</b> %s\n"+
-			"<b>От:</b> %s\n\n",
-		escapeHTML(batch.chatTitle),
-		escapeHTML(key.senderName),
-	)
-	for i, item := range items {
-		fmt.Fprintf(&body, "%d. %s\n", i+1, item)
+	actor := formatEventActor(key.senderName, key.senderUsername, key.senderID)
+	countLabel := fmt.Sprintf("%d", count)
+	word := "сообщений"
+	if count == 1 {
+		countLabel = "1️⃣"
+		word = "сообщение"
 	}
-	fmt.Fprintf(&body, "\n<b>Всего удалено:</b> %d", len(items))
+	occurredAt := batch.occurredAt
+	if occurredAt.IsZero() {
+		occurredAt = time.Now()
+	}
+	message := fmt.Sprintf(
+		"%s удалил(а) %s %s 🗑️\\n<code>%s</code>",
+		actor,
+		countLabel,
+		word,
+		occurredAt.Local().Format("02.01.2006 15:04"),
+	)
 
 	for _, userID := range batch.recipients {
-		sendLongNotification(context.Background(), batch.bot, userID, body.String())
+		sendNotification(context.Background(), batch.bot, userID, message)
 	}
-	log.Printf("sent batched deletion notification: chat_id=%d sender_id=%d count=%d", key.chatID, key.senderID, len(items))
+	log.Printf("sent batched deletion notification: chat_id=%d sender_id=%d count=%d", key.chatID, key.senderID, count)
 }
