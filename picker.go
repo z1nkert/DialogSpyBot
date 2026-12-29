@@ -187,11 +187,11 @@ func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,s
  pickerMu.Lock();st,ok:=pickerStates[uid];if ok{delete(pickerStates,uid)};pickerMu.Unlock();if !ok{return false}
  if incoming=="/cancel"{sendNotification(ctx,b,uid,"Поиск отменён.");return true};if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return true}
  pickerMu.Lock();pickerStates[uid]=pickerState{mode:st.mode,query:strings.TrimPrefix(strings.TrimSpace(msg.Text),"@")};pickerMu.Unlock()
- renderPicker(ctx,b,store,uid,access.IsAdmin(uid),st.mode,msg.Text,0);return true
+ renderPicker(ctx,b,store,uid,access.IsPrimaryAdmin(uid),st.mode,msg.Text,0);return true
 }
 func handlePagedPickerCallback(ctx context.Context,b *bot.Bot,u *models.Update,store *MessageStore,access *AccessControl){
  if u==nil||u.CallbackQuery==nil{return};q:=u.CallbackQuery;_,_=b.AnswerCallbackQuery(ctx,&bot.AnswerCallbackQueryParams{CallbackQueryID:q.ID});uid:=q.From.ID
- if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return};p:=strings.Split(q.Data,":");if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsAdmin(uid)
+ if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return};p:=strings.Split(q.Data,":");if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsPrimaryAdmin(uid)
  switch p[1]{
  case "search":beginPickerSearch(ctx,b,uid,p[2])
  case "reset":pickerMu.Lock();pickerStates[uid]=pickerState{mode:p[2]};pickerMu.Unlock();renderPicker(ctx,b,store,uid,admin,p[2],"",0)
