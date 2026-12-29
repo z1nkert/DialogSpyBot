@@ -505,7 +505,7 @@ var indexTemplate = template.Must(template.New("index").Funcs(template.FuncMap{
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Dialog Spy Archive</title>
+  <title>DialogSpy — Control Center</title>
   <style>
     :root {
       --bg: #f2efe8;
@@ -617,13 +617,135 @@ var indexTemplate = template.Must(template.New("index").Funcs(template.FuncMap{
       body { padding: 12px; }
       .controls { grid-template-columns: 1fr; }
     }
+  
+    /* DialogSpy visual system */
+    :root {
+      color-scheme: dark;
+      --bg: #090d18;
+      --card: rgba(19, 27, 45, .88);
+      --ink: #edf2ff;
+      --muted: #8d9ab6;
+      --accent: #8b5cf6;
+      --accent-2: #3978e8;
+      --line: rgba(139, 158, 195, .17);
+    }
+    html { background: #090d18; }
+    body {
+      color: var(--ink) !important;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(87, 67, 173, .22), transparent 38%),
+        radial-gradient(ellipse at 90% 12%, rgba(37, 99, 235, .16), transparent 32%),
+        #090d18 !important;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+      letter-spacing: .005em;
+    }
+    .wrap { max-width: 1180px !important; }
+    .hero {
+      background: linear-gradient(120deg, rgba(27, 35, 62, .98), rgba(37, 48, 88, .94)) !important;
+      border: 1px solid rgba(151, 132, 255, .22);
+      border-radius: 24px !important;
+      box-shadow: 0 24px 70px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.05) !important;
+      padding: 28px !important;
+    }
+    .hero h1, .dossier h1 { letter-spacing: -.035em !important; font-weight: 750; }
+    .hero p { color: #b8c4df; }
+    .controls { margin: 20px 0 22px !important; }
+    input[type="text"] {
+      background: rgba(17, 25, 43, .9) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 14px !important;
+      padding: 13px 15px !important;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: rgba(139,92,246,.8) !important; box-shadow: 0 0 0 3px rgba(139,92,246,.13); }
+    button, .btn {
+      background: linear-gradient(135deg, #7654e8, #3978e8) !important;
+      border: 1px solid rgba(190,180,255,.2) !important;
+      border-radius: 13px !important;
+      color: #fff !important;
+      padding: 11px 16px !important;
+      box-shadow: 0 8px 22px rgba(70, 76, 190, .2);
+      transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+      cursor: pointer;
+    }
+    button:hover, .btn:hover { transform: translateY(-2px); filter: brightness(1.12); box-shadow: 0 12px 28px rgba(70,76,190,.28); }
+    .btn.alt, .pager .btn.prev { background: rgba(40, 52, 78, .95) !important; }
+    .grid { gap: 16px !important; }
+    .card, .dossier {
+      color: var(--ink) !important;
+      background: linear-gradient(145deg, rgba(23,32,53,.96), rgba(15,22,39,.96)) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 20px !important;
+      box-shadow: 0 14px 36px rgba(0,0,0,.22) !important;
+      padding: 18px !important;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .card:hover { transform: translateY(-3px); border-color: rgba(139,92,246,.42) !important; box-shadow: 0 20px 44px rgba(0,0,0,.3) !important; }
+    .title { color: #f2f5ff; letter-spacing: -.02em; }
+    .meta { color: #8f9db9 !important; }
+    .preview { color: #c4cee3 !important; }
+    .stats { gap: 8px !important; }
+    .badge {
+      background: rgba(111, 87, 220, .16) !important;
+      color: #c8c0ff !important;
+      border: 1px solid rgba(139,92,246,.2);
+      border-radius: 999px;
+      padding: 6px 10px !important;
+      font-size: .82rem;
+    }
+    .empty {
+      color: #aab6cf !important;
+      background: rgba(18,26,44,.8) !important;
+      border: 1px dashed rgba(139,158,195,.3) !important;
+      border-radius: 18px !important;
+    }
+    .pager { margin: 22px 0 8px !important; }
+    .msg {
+      color: #e8edfb !important;
+      background: linear-gradient(145deg, rgba(26,37,61,.96), rgba(18,27,46,.96)) !important;
+      border: 1px solid rgba(137,154,192,.18) !important;
+      border-radius: 18px !important;
+      padding: 14px 16px !important;
+      box-shadow: 0 12px 28px rgba(0,0,0,.18) !important;
+    }
+    .msg.owner {
+      background: linear-gradient(145deg, rgba(48,42,91,.96), rgba(28,36,68,.96)) !important;
+      border-color: rgba(139,92,246,.34) !important;
+    }
+    .head { color: #9eacc8 !important; }
+    .body { color: #eef2ff; line-height: 1.55 !important; overflow-wrap: anywhere; }
+    .cap { color: #c0cbe2 !important; }
+    .reply { color: #a99be9 !important; }
+    .status { color: #f2bf75 !important; }
+    .previous {
+      color: #c8d1e6 !important;
+      background: rgba(11,17,30,.72) !important;
+      border: 1px dashed rgba(139,158,195,.3) !important;
+      border-radius: 12px !important;
+    }
+    .previous-head, .previous-cap { color: #a6b1cb !important; }
+    img.media-photo, video.media-video {
+      border: 1px solid rgba(139,158,195,.25) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 10px 24px rgba(0,0,0,.22);
+    }
+    a { color: #b8aaff; }
+    @media (max-width: 640px) {
+      body { padding: 12px !important; }
+      .hero { padding: 21px !important; border-radius: 19px !important; }
+      .grid { grid-template-columns: 1fr !important; }
+      .controls { grid-template-columns: 1fr !important; }
+      .msg { max-width: 100% !important; }
+    }
+
   </style>
 </head>
 <body>
   <div class="wrap">
     <section class="hero">
-      <h1>Dialog Spy Archive</h1>
-      <p>Пользователи бота и их личные досье по чатам.</p>
+      <h1>DialogSpy <span style="color:#a99bff">/</span> Control Center</h1>
+      <p>Единый центр управления архивами и подключениями.</p>
     </section>
 
     <form class="controls" method="get" action="/">
@@ -685,7 +807,7 @@ var userChatsTemplate = template.Must(template.New("user-chats").Funcs(template.
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>User Dossier</title>
+  <title>DialogSpy — Архивы пользователя</title>
   <style>
     :root {
       --bg: #f2efe8;
@@ -806,12 +928,134 @@ var userChatsTemplate = template.Must(template.New("user-chats").Funcs(template.
       .controls { grid-template-columns: 1fr; }
       .topbar { flex-direction: column; align-items: flex-start; }
     }
+  
+    /* DialogSpy visual system */
+    :root {
+      color-scheme: dark;
+      --bg: #090d18;
+      --card: rgba(19, 27, 45, .88);
+      --ink: #edf2ff;
+      --muted: #8d9ab6;
+      --accent: #8b5cf6;
+      --accent-2: #3978e8;
+      --line: rgba(139, 158, 195, .17);
+    }
+    html { background: #090d18; }
+    body {
+      color: var(--ink) !important;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(87, 67, 173, .22), transparent 38%),
+        radial-gradient(ellipse at 90% 12%, rgba(37, 99, 235, .16), transparent 32%),
+        #090d18 !important;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+      letter-spacing: .005em;
+    }
+    .wrap { max-width: 1180px !important; }
+    .hero {
+      background: linear-gradient(120deg, rgba(27, 35, 62, .98), rgba(37, 48, 88, .94)) !important;
+      border: 1px solid rgba(151, 132, 255, .22);
+      border-radius: 24px !important;
+      box-shadow: 0 24px 70px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.05) !important;
+      padding: 28px !important;
+    }
+    .hero h1, .dossier h1 { letter-spacing: -.035em !important; font-weight: 750; }
+    .hero p { color: #b8c4df; }
+    .controls { margin: 20px 0 22px !important; }
+    input[type="text"] {
+      background: rgba(17, 25, 43, .9) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 14px !important;
+      padding: 13px 15px !important;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: rgba(139,92,246,.8) !important; box-shadow: 0 0 0 3px rgba(139,92,246,.13); }
+    button, .btn {
+      background: linear-gradient(135deg, #7654e8, #3978e8) !important;
+      border: 1px solid rgba(190,180,255,.2) !important;
+      border-radius: 13px !important;
+      color: #fff !important;
+      padding: 11px 16px !important;
+      box-shadow: 0 8px 22px rgba(70, 76, 190, .2);
+      transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+      cursor: pointer;
+    }
+    button:hover, .btn:hover { transform: translateY(-2px); filter: brightness(1.12); box-shadow: 0 12px 28px rgba(70,76,190,.28); }
+    .btn.alt, .pager .btn.prev { background: rgba(40, 52, 78, .95) !important; }
+    .grid { gap: 16px !important; }
+    .card, .dossier {
+      color: var(--ink) !important;
+      background: linear-gradient(145deg, rgba(23,32,53,.96), rgba(15,22,39,.96)) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 20px !important;
+      box-shadow: 0 14px 36px rgba(0,0,0,.22) !important;
+      padding: 18px !important;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .card:hover { transform: translateY(-3px); border-color: rgba(139,92,246,.42) !important; box-shadow: 0 20px 44px rgba(0,0,0,.3) !important; }
+    .title { color: #f2f5ff; letter-spacing: -.02em; }
+    .meta { color: #8f9db9 !important; }
+    .preview { color: #c4cee3 !important; }
+    .stats { gap: 8px !important; }
+    .badge {
+      background: rgba(111, 87, 220, .16) !important;
+      color: #c8c0ff !important;
+      border: 1px solid rgba(139,92,246,.2);
+      border-radius: 999px;
+      padding: 6px 10px !important;
+      font-size: .82rem;
+    }
+    .empty {
+      color: #aab6cf !important;
+      background: rgba(18,26,44,.8) !important;
+      border: 1px dashed rgba(139,158,195,.3) !important;
+      border-radius: 18px !important;
+    }
+    .pager { margin: 22px 0 8px !important; }
+    .msg {
+      color: #e8edfb !important;
+      background: linear-gradient(145deg, rgba(26,37,61,.96), rgba(18,27,46,.96)) !important;
+      border: 1px solid rgba(137,154,192,.18) !important;
+      border-radius: 18px !important;
+      padding: 14px 16px !important;
+      box-shadow: 0 12px 28px rgba(0,0,0,.18) !important;
+    }
+    .msg.owner {
+      background: linear-gradient(145deg, rgba(48,42,91,.96), rgba(28,36,68,.96)) !important;
+      border-color: rgba(139,92,246,.34) !important;
+    }
+    .head { color: #9eacc8 !important; }
+    .body { color: #eef2ff; line-height: 1.55 !important; overflow-wrap: anywhere; }
+    .cap { color: #c0cbe2 !important; }
+    .reply { color: #a99be9 !important; }
+    .status { color: #f2bf75 !important; }
+    .previous {
+      color: #c8d1e6 !important;
+      background: rgba(11,17,30,.72) !important;
+      border: 1px dashed rgba(139,158,195,.3) !important;
+      border-radius: 12px !important;
+    }
+    .previous-head, .previous-cap { color: #a6b1cb !important; }
+    img.media-photo, video.media-video {
+      border: 1px solid rgba(139,158,195,.25) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 10px 24px rgba(0,0,0,.22);
+    }
+    a { color: #b8aaff; }
+    @media (max-width: 640px) {
+      body { padding: 12px !important; }
+      .hero { padding: 21px !important; border-radius: 19px !important; }
+      .grid { grid-template-columns: 1fr !important; }
+      .controls { grid-template-columns: 1fr !important; }
+      .msg { max-width: 100% !important; }
+    }
+
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="topbar">
-      <a class="btn alt" href="/">← Пользователи</a>
+      <a class="btn alt" href="/">← Все пользователи</a>
     </div>
 
     <section class="hero">
@@ -1028,12 +1272,134 @@ var chatTemplate = template.Must(template.New("chat").Funcs(template.FuncMap{
       .msg { max-width: 100%; }
       body { padding: 12px; }
     }
+  
+    /* DialogSpy visual system */
+    :root {
+      color-scheme: dark;
+      --bg: #090d18;
+      --card: rgba(19, 27, 45, .88);
+      --ink: #edf2ff;
+      --muted: #8d9ab6;
+      --accent: #8b5cf6;
+      --accent-2: #3978e8;
+      --line: rgba(139, 158, 195, .17);
+    }
+    html { background: #090d18; }
+    body {
+      color: var(--ink) !important;
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(87, 67, 173, .22), transparent 38%),
+        radial-gradient(ellipse at 90% 12%, rgba(37, 99, 235, .16), transparent 32%),
+        #090d18 !important;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+      letter-spacing: .005em;
+    }
+    .wrap { max-width: 1180px !important; }
+    .hero {
+      background: linear-gradient(120deg, rgba(27, 35, 62, .98), rgba(37, 48, 88, .94)) !important;
+      border: 1px solid rgba(151, 132, 255, .22);
+      border-radius: 24px !important;
+      box-shadow: 0 24px 70px rgba(0,0,0,.32), inset 0 1px rgba(255,255,255,.05) !important;
+      padding: 28px !important;
+    }
+    .hero h1, .dossier h1 { letter-spacing: -.035em !important; font-weight: 750; }
+    .hero p { color: #b8c4df; }
+    .controls { margin: 20px 0 22px !important; }
+    input[type="text"] {
+      background: rgba(17, 25, 43, .9) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 14px !important;
+      padding: 13px 15px !important;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: rgba(139,92,246,.8) !important; box-shadow: 0 0 0 3px rgba(139,92,246,.13); }
+    button, .btn {
+      background: linear-gradient(135deg, #7654e8, #3978e8) !important;
+      border: 1px solid rgba(190,180,255,.2) !important;
+      border-radius: 13px !important;
+      color: #fff !important;
+      padding: 11px 16px !important;
+      box-shadow: 0 8px 22px rgba(70, 76, 190, .2);
+      transition: transform .18s ease, filter .18s ease, box-shadow .18s ease;
+      cursor: pointer;
+    }
+    button:hover, .btn:hover { transform: translateY(-2px); filter: brightness(1.12); box-shadow: 0 12px 28px rgba(70,76,190,.28); }
+    .btn.alt, .pager .btn.prev { background: rgba(40, 52, 78, .95) !important; }
+    .grid { gap: 16px !important; }
+    .card, .dossier {
+      color: var(--ink) !important;
+      background: linear-gradient(145deg, rgba(23,32,53,.96), rgba(15,22,39,.96)) !important;
+      border: 1px solid var(--line) !important;
+      border-radius: 20px !important;
+      box-shadow: 0 14px 36px rgba(0,0,0,.22) !important;
+      padding: 18px !important;
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .card:hover { transform: translateY(-3px); border-color: rgba(139,92,246,.42) !important; box-shadow: 0 20px 44px rgba(0,0,0,.3) !important; }
+    .title { color: #f2f5ff; letter-spacing: -.02em; }
+    .meta { color: #8f9db9 !important; }
+    .preview { color: #c4cee3 !important; }
+    .stats { gap: 8px !important; }
+    .badge {
+      background: rgba(111, 87, 220, .16) !important;
+      color: #c8c0ff !important;
+      border: 1px solid rgba(139,92,246,.2);
+      border-radius: 999px;
+      padding: 6px 10px !important;
+      font-size: .82rem;
+    }
+    .empty {
+      color: #aab6cf !important;
+      background: rgba(18,26,44,.8) !important;
+      border: 1px dashed rgba(139,158,195,.3) !important;
+      border-radius: 18px !important;
+    }
+    .pager { margin: 22px 0 8px !important; }
+    .msg {
+      color: #e8edfb !important;
+      background: linear-gradient(145deg, rgba(26,37,61,.96), rgba(18,27,46,.96)) !important;
+      border: 1px solid rgba(137,154,192,.18) !important;
+      border-radius: 18px !important;
+      padding: 14px 16px !important;
+      box-shadow: 0 12px 28px rgba(0,0,0,.18) !important;
+    }
+    .msg.owner {
+      background: linear-gradient(145deg, rgba(48,42,91,.96), rgba(28,36,68,.96)) !important;
+      border-color: rgba(139,92,246,.34) !important;
+    }
+    .head { color: #9eacc8 !important; }
+    .body { color: #eef2ff; line-height: 1.55 !important; overflow-wrap: anywhere; }
+    .cap { color: #c0cbe2 !important; }
+    .reply { color: #a99be9 !important; }
+    .status { color: #f2bf75 !important; }
+    .previous {
+      color: #c8d1e6 !important;
+      background: rgba(11,17,30,.72) !important;
+      border: 1px dashed rgba(139,158,195,.3) !important;
+      border-radius: 12px !important;
+    }
+    .previous-head, .previous-cap { color: #a6b1cb !important; }
+    img.media-photo, video.media-video {
+      border: 1px solid rgba(139,158,195,.25) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 10px 24px rgba(0,0,0,.22);
+    }
+    a { color: #b8aaff; }
+    @media (max-width: 640px) {
+      body { padding: 12px !important; }
+      .hero { padding: 21px !important; border-radius: 19px !important; }
+      .grid { grid-template-columns: 1fr !important; }
+      .controls { grid-template-columns: 1fr !important; }
+      .msg { max-width: 100% !important; }
+    }
+
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="topbar">
-      <a class="btn" href="{{.UserURL}}">← К чатам пользователя</a>
+      <a class="btn" href="{{.UserURL}}">← Назад к чатам</a>
       <div class="meta">Досье #{{.Conversation.ID}}</div>
     </div>
 
