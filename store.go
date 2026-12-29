@@ -83,6 +83,15 @@ type BotUserSummary struct {
 	LastPreview        string
 }
 
+type ConversationEvent struct {
+ EventType string
+ Text string
+ Caption string
+ MediaType string
+ ActorName string
+ OccurredAt time.Time
+}
+
 type MessageRevision struct {
 	MessageID  int
 	EventType  string
@@ -1675,6 +1684,30 @@ func (ms *MessageStore) GetConversationMedia(
 	}
 
 	return msg, true, nil
+}
+
+func (ms *MessageStore) EventsByConversation(ctx context.Context, conversationID int64, limit int) ([]ConversationEvent, error) {
+ return ms.eventsByConversation(ctx, conversationID, 0, true, limit)
+}
+
+func (ms *MessageStore) EventsByConversationForOwner(ctx context.Context, conversationID, ownerUserID int64, limit int) ([]ConversationEvent, error) {
+ return ms.eventsByConversation(ctx, conversationID, ownerUserID, false, limit)
+}
+
+func (ms *MessageStore) eventsByConversation(ctx context.Context, conversationID, ownerUserID int64, admin bool, limit int) ([]ConversationEvent, error) {
+ if limit<=0 { limit=50 }; if limit>200 { limit=200 }
+ query:=`SELECT e.event_type, e.text, e.caption, COALESCE(e.media_type,''), COALESCE(NULLIF(m.from_username,''),NULLIF(m.from_name,''),''), e.created_at
+ FROM message_events e
+ LEFT JOIN messages m ON m.conversation_id=e.conversation_id AND m.message_id=e.message_id
+ JOIN conversations c ON c.id=e.conversation_id
+ WHERE e.conversation_id=$1 AND e.event_type IN ('edited','deleted')
+ AND ($2::boolean OR EXISTS (SELECT 1 FROM business_accounts ba WHERE ba.business_connection_id=c.business_connection_id AND ba.owner_user_id=$3))
+ ORDER BY e.created_at DESC, e.id DESC LIMIT $4`
+ rows,err:=ms.db.Query(ctx,query,conversationID,admin,ownerUserID,limit)
+ if err!=nil{return nil,err};defer rows.Close()
+ out:=make([]ConversationEvent,0)
+ for rows.Next(){var item ConversationEvent;if err:=rows.Scan(&item.EventType,&item.Text,&item.Caption,&item.MediaType,&item.ActorName,&item.OccurredAt);err!=nil{return nil,err};out=append(out,item)}
+ return out,rows.Err()
 }
 
 func (ms *MessageStore) RevisionsByConversation(
