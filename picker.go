@@ -12,23 +12,49 @@ type pickerState struct { mode, query string }
 var pickerMu sync.Mutex
 var pickerStates = map[int64]pickerState{}
 func renderPicker(ctx context.Context,b *bot.Bot,store *MessageStore,userID int64,admin bool,mode,query string,page int) {
- var list []ConversationSummary; var err error
+ const pageSize = 5
+ var list []ConversationSummary
+ var err error
  if admin { list,err=store.ListConversations(ctx,500) } else { list,err=store.ListConversationsForOwner(ctx,userID,500) }
  if err!=nil { sendNotification(ctx,b,userID,"Не удалось загрузить собеседников."); return }
  query=strings.TrimPrefix(strings.TrimSpace(query),"@")
- if query!="" { out:=[]ConversationSummary{}; for _,c:=range list { if strings.Contains(strings.ToLower(c.ChatUsername),strings.ToLower(query))||strings.Contains(strings.ToLower(c.ChatTitle),strings.ToLower(query)){out=append(out,c)} }; list=out }
- title:="Выбор собеседника · история"; if mode=="media"{title="Выбор собеседника · медиа"}; if query!=""{title+=" · поиск "+escapeHTML(query)}
- if len(list)==0 { _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:title+"\nНичего не найдено.",ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:"🔎 Новый поиск",CallbackData:"dialogspy:search:"+mode}},{{Text:"↩️ Все",CallbackData:"dialogspy:reset:"+mode}}}}}); return }
- if page<0{page=0}; if page>=len(list){page=len(list)-1}; c:=list[page]
- name:=strings.TrimSpace(c.ChatTitle); if name==""{name="Собеседник"}
- card:=fmt.Sprintf("%s\n\n👤 <b>%s</b>",title,escapeHTML(name)); if c.ChatUsername!=""{card+=fmt.Sprintf("\n🔗 <code>@%s</code>",escapeHTML(strings.TrimPrefix(c.ChatUsername,"@")))}
- card+=fmt.Sprintf("\n\n💬 Сообщений: <b>%d</b> · 📎 Медиа: <b>%d</b>\nСтраница <b>%d из %d</b>",c.MessageCount,c.MediaCount,page+1,len(list))
- action:="Открыть историю";if mode=="media"{action="Открыть медиа"}
- rows:=[][]models.InlineKeyboardButton{{{Text:action,CallbackData:fmt.Sprintf("dialogspy:%s:%d",mode,c.ID)}}}
- nav:=[]models.InlineKeyboardButton{};if page>0{nav=append(nav,models.InlineKeyboardButton{Text:"⬅️ Назад",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page-1)})};if page<len(list)-1{nav=append(nav,models.InlineKeyboardButton{Text:"➡️ Далее",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page+1)})};if len(nav)>0{rows=append(rows,nav)}
+ if query!="" {
+  out:=[]ConversationSummary{}
+  for _,c:=range list {
+   if strings.Contains(strings.ToLower(c.ChatUsername),strings.ToLower(query))||strings.Contains(strings.ToLower(c.ChatTitle),strings.ToLower(query)){out=append(out,c)}
+  }
+  list=out
+ }
+ title:="Выберите собеседника · история"
+ if mode=="media"{title="Выберите собеседника · медиа"}
+ if query!=""{title+="\n🔎 Поиск: "+escapeHTML(query)}
+ totalPages:=(len(list)+pageSize-1)/pageSize
+ if totalPages==0 {
+  _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:title+"\nНичего не найдено.",ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{
+   {{Text:"🔎 Новый поиск",CallbackData:"dialogspy:search:"+mode}},
+   {{Text:"↩️ Все собеседники",CallbackData:"dialogspy:reset:"+mode}},
+  }}})
+  return
+ }
+ if page<0{page=0};if page>=totalPages{page=totalPages-1}
+ first:=page*pageSize
+ last:=first+pageSize;if last>len(list){last=len(list)}
+ rows:=make([][]models.InlineKeyboardButton,0,pageSize+2)
+ for i:=first;i<last;i++ {
+  conv:=list[i]
+  name:=strings.TrimSpace(conv.ChatTitle);if name==""{name="Собеседник"}
+  if conv.ChatUsername!="" { name+=" · @"+strings.TrimPrefix(conv.ChatUsername,"@") }
+  if len([]rune(name))>58{name=string([]rune(name)[:55])+"…"}
+  rows=append(rows,[]models.InlineKeyboardButton{{Text:name,CallbackData:fmt.Sprintf("dialogspy:%s:%d",mode,conv.ID)}})
+ }
+ nav:=[]models.InlineKeyboardButton{}
+ if page>0{nav=append(nav,models.InlineKeyboardButton{Text:"⬅️ Назад",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page-1)})}
+ if page<totalPages-1{nav=append(nav,models.InlineKeyboardButton{Text:"➡️ Далее",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page+1)})}
+ if len(nav)>0{rows=append(rows,nav)}
  rows=append(rows,[]models.InlineKeyboardButton{{Text:"🔎 Поиск по username / имени",CallbackData:"dialogspy:search:"+mode}})
  if query!=""{rows=append(rows,[]models.InlineKeyboardButton{{Text:"↩️ Сбросить поиск",CallbackData:"dialogspy:reset:"+mode}})}
- _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:card,ParseMode:models.ParseModeHTML,ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:rows}})
+ text:=fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",title,first+1,last,len(list),page+1,totalPages)
+ _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:text,ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:rows}})
 }
 func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:"Отправь username (можно без @) или часть имени. Для отмены отправь /cancel."})}
 func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,store *MessageStore,access *AccessControl)bool{
