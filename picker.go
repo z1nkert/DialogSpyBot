@@ -28,7 +28,7 @@ func renderPicker(ctx context.Context,b *bot.Bot,store *MessageStore,userID int6
  nav:=[]models.InlineKeyboardButton{};if page>0{nav=append(nav,models.InlineKeyboardButton{Text:"⬅️ Назад",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page-1)})};if page<len(list)-1{nav=append(nav,models.InlineKeyboardButton{Text:"➡️ Далее",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page+1)})};if len(nav)>0{rows=append(rows,nav)}
  rows=append(rows,[]models.InlineKeyboardButton{{Text:"🔎 Поиск по username / имени",CallbackData:"dialogspy:search:"+mode}})
  if query!=""{rows=append(rows,[]models.InlineKeyboardButton{{Text:"↩️ Сбросить поиск",CallbackData:"dialogspy:reset:"+mode}})}
- _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:card,ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:rows}})
+ _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:card,ParseMode:models.ParseModeHTML,ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:rows}})
 }
 func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:"Отправь username (можно без @) или часть имени. Для отмены отправь /cancel."})}
 func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,store *MessageStore,access *AccessControl)bool{
