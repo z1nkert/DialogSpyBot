@@ -437,19 +437,15 @@ func (ws *WebServer) handleChatMedia(w http.ResponseWriter, r *http.Request, con
 	}
 
 	contentType := strings.TrimSpace(msg.MediaMIME)
-	if msg.MediaType == "voice" && (contentType == "" || contentType == "application/octet-stream") {
-		contentType = "audio/ogg"
-	}
-	if contentType == "" {
+	if contentType == "" || contentType == "application/octet-stream" {
 		switch msg.MediaType {
-		case "photo":
-			contentType = "image/jpeg"
-		case "video":
-			contentType = "video/mp4"
-		case "voice":
-			contentType = "audio/ogg"
+		case "photo": contentType = "image/jpeg"
+		case "video", "animation", "video_note": contentType = "video/mp4"
+		case "voice": contentType = "audio/ogg"
+		case "audio": contentType = "audio/mpeg"
+		case "sticker": contentType = "image/webp"
 		default:
-			contentType = "application/octet-stream"
+			if contentType == "" { contentType = "application/octet-stream" }
 		}
 	}
 
@@ -2110,19 +2106,21 @@ var chatTemplate = template.Must(template.New("chat").Funcs(template.FuncMap{
         {{if .HasMedia}}
         <div class="media">
           {{if eq .MediaType "photo"}}
-            <img class="media-photo" src="{{.MediaURL}}" loading="lazy" alt="photo" />
-          {{else if eq .MediaType "video"}}
+            <img class="media-photo" src="{{.MediaURL}}" loading="lazy" alt="Фотография" />
+          {{else if or (eq .MediaType "video") (eq .MediaType "animation") (eq .MediaType "video_note")}}
             <video class="media-video" controls preload="metadata" src="{{.MediaURL}}"></video>
-          {{else if eq .MediaType "voice"}}
+          {{else if or (eq .MediaType "voice") (eq .MediaType "audio")}}
             <div class="voice-message">
-              <span class="voice-icon" aria-hidden="true">🎙</span>
+              <span class="voice-icon" aria-hidden="true">{{if eq .MediaType "voice"}}🎙{{else}}🎵{{end}}</span>
               <div class="voice-player">
-                <audio controls preload="metadata"><source src="{{.MediaURL}}" type="audio/ogg">Ваш браузер не поддерживает воспроизведение аудио.</audio>
-                <span class="voice-label">Голосовое сообщение</span>
+                <audio controls preload="metadata" src="{{.MediaURL}}">Ваш браузер не поддерживает воспроизведение аудио.</audio>
+                <span class="voice-label">{{if eq .MediaType "voice"}}Голосовое сообщение{{else}}Аудиофайл{{end}}</span>
               </div>
             </div>
+          {{else if eq .MediaType "sticker"}}
+            <a href="{{.MediaURL}}" target="_blank" rel="noopener">Открыть стикер</a>
           {{else}}
-            <a href="{{.MediaURL}}">Скачать медиа</a>
+            <a href="{{.MediaURL}}">Открыть / скачать файл</a>
           {{end}}
         </div>
         {{end}}
