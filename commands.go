@@ -163,7 +163,7 @@ func handleStatsCommand(ctx context.Context, b *bot.Bot, store *MessageStore, ac
 		b,
 		actorUserID,
 		fmt.Sprintf(
-			"%s <b>Статистика архива</b>\n━━━━━━━━━━━━━━━\nДиалогов: <b>%d</b>\nСообщений: <b>%d</b>",
+			"%s <b>СТАТИСТИКА АРХИВА</b>\n┏━━━━━━━━━━━━━━┓\n┃ Диалоги: <b>%d</b>\n┃ Сообщения: <b>%d</b>\n┗━━━━━━━━━━━━━━┛",
 			botStyle.Stats,
 			conversationCount,
 			messageCount,
@@ -206,25 +206,25 @@ func handleChatsCommand(
 	}
 
 	var builder strings.Builder
-	builder.WriteString(fmt.Sprintf("%s <b>Диалоги в архиве</b>\n", botStyle.Chats))
-	builder.WriteString("━━━━━━━━━━━━━━━\n")
-	builder.WriteString(fmt.Sprintf("Показано: <b>%d</b>\n\n", len(conversations)))
+	builder.WriteString(fmt.Sprintf("%s <b>АРХИВ ДИАЛОГОВ</b>\n", botStyle.Chats))
+	builder.WriteString("────────────────────\n")
+	builder.WriteString(fmt.Sprintf("<i>Найдено диалогов: %d</i>\n\n", len(conversations)))
 
 	for _, conv := range conversations {
 		builder.WriteString(fmt.Sprintf(
-			"<b>#%d</b> %s\n"+
-				"Chat ID: <code>%d</code>\n"+
-				"Сообщений: <b>%d</b> | Медиа: <b>%d</b>\n"+
-				"Обновлено: <code>%s</code>\n",
-			conv.ID,
+			"<b>◈ %s</b>  <code>#%d</code>\n"+
+				"ID чата: <code>%d</code>\n"+
+				"💬 <b>%d</b> сообщений   ·   📎 <b>%d</b> медиа\n"+
+				"🕒 <code>%s</code>\n",
 			escapeHTML(conv.ChatTitle),
+			conv.ID,
 			conv.ChatID,
 			conv.MessageCount,
 			conv.MediaCount,
 			formatTimePtr(conv.LastMessageAt),
 		))
 		if conv.LastPreview != "" {
-			builder.WriteString(fmt.Sprintf("Последнее: <i>%s</i>\n", escapeHTML(conv.LastPreview)))
+			builder.WriteString(fmt.Sprintf("<blockquote>%s</blockquote>\n", escapeHTML(conv.LastPreview)))
 		}
 		builder.WriteString(fmt.Sprintf(
 			"<code>/history %d 30</code>  <code>/media %d 10</code>\n",
@@ -448,10 +448,11 @@ func handleMediaCommand(
 
 func adminStartText() string {
 	return strings.TrimSpace(fmt.Sprintf(
-		`%s <b>Control Center</b>
-━━━━━━━━━━━━━━━
-%s Ты вошёл как <b>администратор</b>.
-Используй /help для списка команд.`,
+		`%s <b>DialogSpy · Control Center</b>
+────────────────────
+%s Администраторский доступ активен.
+
+Открой /help, чтобы посмотреть команды управления архивом.`,
 		botStyle.Shield,
 		botStyle.Check,
 	))
@@ -459,9 +460,10 @@ func adminStartText() string {
 
 func guestStartText() string {
 	return strings.TrimSpace(fmt.Sprintf(
-		`%s <b>Привет!</b>
-Этот бот работает в режиме мониторинга бизнес-диалогов.
-%s Для разрешённых пользователей доступны команды просмотра собственного архива. Нажми /help.`,
+		`%s <b>Добро пожаловать в DialogSpy</b>
+
+Архив бизнес-диалогов и медиа в одном месте.
+%s После подключения Business-аккаунта открой /help — там собраны доступные команды.`,
 		botStyle.Hello,
 		botStyle.Lock,
 	))
@@ -469,16 +471,17 @@ func guestStartText() string {
 
 func guestRestrictedText() string {
 	return fmt.Sprintf(
-		`%s <b>Доступ ограничен</b>
-Для вашего аккаунта доступна только команда <code>/start</code>.`,
+		`%s <b>Доступ пока не открыт</b>
+
+Этот Telegram ID ещё не добавлен в список разрешённых пользователей. Обратись к администратору DialogSpy.`,
 		botStyle.Lock,
 	)
 }
 
 func guestHelpText() string {
 	return strings.TrimSpace(fmt.Sprintf(
-		`%s <b>Команды вашего архива</b>
-━━━━━━━━━━━━━━━
+		`%s <b>ВАШ АРХИВ · КОМАНДЫ</b>
+────────────────────
 <code>/start</code> - статус доступа
 <code>/help</code> - список команд
 <code>/stats</code> - статистика вашего архива
@@ -493,8 +496,8 @@ func guestHelpText() string {
 
 func adminHelpText() string {
 	return strings.TrimSpace(fmt.Sprintf(
-		`%s <b>Команды архива</b>
-━━━━━━━━━━━━━━━
+		`%s <b>CONTROL CENTER · КОМАНДЫ</b>
+────────────────────
 <code>/start</code> - приветствие и статус доступа
 <code>/stats</code> - общая статистика БД
 <code>/web</code> - ссылка на веб-интерфейс
