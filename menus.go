@@ -19,7 +19,29 @@ func handleConversationPickerCallback(ctx context.Context, b *bot.Bot, update *m
 	handlePagedPickerCallback(ctx, b, update, store, access)
 }
 
-func showMediaPicker(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID, conversationID int64, isAdmin bool) {
+func showConversationActions(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID, conversationID int64, isAdmin bool) {
+	var conversation ConversationSummary
+	var found bool
+	var err error
+	if isAdmin { conversation, found, err = store.ConversationByID(ctx, conversationID) } else { conversation, found, err = store.ConversationByIDForOwner(ctx, conversationID, actorUserID) }
+	if err != nil || !found { sendNotification(ctx, b, actorUserID, "Не удалось открыть карточку собеседника."); return }
+	name := strings.TrimSpace(conversation.ChatTitle)
+	if name == "" { name = "Собеседник" }
+	username := ""
+	if conversation.ChatUsername != "" { username = " · @" + strings.TrimPrefix(conversation.ChatUsername, "@") }
+	last := "нет данных"
+	if conversation.LastMessageAt != nil { last = conversation.LastMessageAt.Local().Format("02.01.2006 15:04") }
+	text := fmt.Sprintf("<b>%s</b>%s\\n💬 Сообщений: <b>%d</b> · 📎 Медиа: <b>%d</b>\\n🕒 Последняя активность: <code>%s</code>\\n\\nВыберите раздел:", escapeHTML(name), escapeHTML(username), conversation.MessageCount, conversation.MediaCount, last)
+	rows := [][]models.InlineKeyboardButton{
+		{{Text:"💬 История", CallbackData:fmt.Sprintf("dialogspy:action:history:%d",conversationID)}, {Text:"🗑 Удалённые", CallbackData:fmt.Sprintf("dialogspy:action:deleted:%d",conversationID)}},
+		{{Text:"🖼 Фото", CallbackData:fmt.Sprintf("dialogspy:action:photo:%d",conversationID)}, {Text:"🎬 Видео", CallbackData:fmt.Sprintf("dialogspy:action:video:%d",conversationID)}},
+		{{Text:"🎙 Голосовые", CallbackData:fmt.Sprintf("dialogspy:action:voice:%d",conversationID)}, {Text:"📄 Файлы", CallbackData:fmt.Sprintf("dialogspy:action:file:%d",conversationID)}},
+		{{Text:"🎵 Другое медиа", CallbackData:fmt.Sprintf("dialogspy:action:other:%d",conversationID)}},
+	}
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{ChatID:actorUserID, Text:text, ParseMode:models.ParseModeHTML, ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:rows}})
+}
+
+func showMediaPicker(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID, conversationID int64, isAdmin bool, category string) {
 	var conversation ConversationSummary
 	var found bool
 	var items []StoredMessage
@@ -43,8 +65,21 @@ func showMediaPicker(ctx context.Context, b *bot.Bot, store *MessageStore, actor
 		sendNotification(ctx, b, actorUserID, "Диалог не найден.")
 		return
 	}
+	filtered := make([]StoredMessage, 0, len(items))
+	for _, item := range items {
+		matches := false
+		switch category {
+		case "photo": matches = item.MediaType == "photo"
+		case "video": matches = item.MediaType == "video" || item.MediaType == "animation" || item.MediaType == "video_note"
+		case "voice": matches = item.MediaType == "voice"
+		case "file": matches = item.MediaType == "file"
+		case "other": matches = item.MediaType == "audio" || item.MediaType == "sticker"
+		}
+		if matches { filtered = append(filtered, item) }
+	}
+	items = filtered
 	if len(items) == 0 {
-		sendNotification(ctx, b, actorUserID, "В этом диалоге нет доступных обычных архивных медиа.")
+		sendNotification(ctx, b, actorUserID, "В этой категории пока нет сохранённых медиа.")
 		return
 	}
 
@@ -61,9 +96,13 @@ func showMediaPicker(ctx context.Context, b *bot.Bot, store *MessageStore, actor
 	}
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: actorUserID,
-		Text: fmt.Sprintf("Медиа из диалога «%s». Выберите файл:", escapeHTML(conversation.ChatTitle)),
+		Text: fmt.Sprintf("Медиа · %s\\nДиалог: «%s»\\nВыберите файл:", categoryLabel(category), escapeHTML(conversation.ChatTitle)),
 		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: rows},
 	})
+}
+
+func categoryLabel(category string) string {
+	switch category { case "photo": return "Фото"; case "video": return "Видео и кружки"; case "voice": return "Голосовые"; case "file": return "Файлы"; default: return "Другое медиа" }
 }
 
 func sendSelectedMedia(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID, conversationID int64, messageID int, isAdmin bool) {
