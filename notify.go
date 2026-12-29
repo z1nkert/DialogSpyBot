@@ -83,25 +83,50 @@ func sendMediaBackup(
 
 func sendStoredMedia(ctx context.Context, b *bot.Bot, userID int64, msg StoredMessage, prefix string) error {
 	if msg.MediaType == "" { return fmt.Errorf("message has no media") }
+
+	mediaType := msg.MediaType
+	mediaBytes := msg.MediaBytes
+	mediaFilename := msg.MediaFilename
+	// Older archive rows may have stored OGG voice notes as generic documents.
+	// Inspect the OGG payload so Opus voice notes are re-sent with sendVoice,
+	// while ordinary OGG audio remains an audio attachment.
+	if mediaType == "file" && isOggAudioFile(mediaFilename, msg.MediaMIME) {
+		if len(mediaBytes) == 0 && msg.MediaFileID != "" {
+			if downloaded, err := downloadTelegramFileWithRetry(ctx, b, msg.MediaFileID, maxMediaBackupBytes, 4, 250*time.Millisecond); err == nil {
+				mediaBytes = downloaded.Data
+				if downloaded.Filename != "" { mediaFilename = downloaded.Filename }
+			}
+		}
+		if len(mediaBytes) > 0 {
+			if bytes.Contains(mediaBytes, []byte("OpusHead")) { mediaType = "voice" } else { mediaType = "audio" }
+		}
+	}
+
 	caption := strings.TrimSpace(prefix)
 	if msg.Caption != "" {
 		if caption != "" { caption += "\n\n" }
 		caption += msg.Caption
 	}
 	caption = trimCaption(caption)
-	if msg.MediaType == "sticker" || msg.MediaType == "video_note" {
+	if mediaType == "sticker" || mediaType == "video_note" {
 		if caption != "" {
 			if _, err := b.SendMessage(ctx, &bot.SendMessageParams{ChatID: userID, Text: caption, ParseMode: models.ParseModeHTML}); err != nil { return err }
 		}
 		caption = ""
 	}
-	if len(msg.MediaBytes) > 0 {
-		filename := strings.TrimSpace(msg.MediaFilename)
-		if filename == "" { filename = defaultMediaFilename(msg.MediaType) }
-		return sendMediaUpload(ctx, b, userID, msg.MediaType, &models.InputFileUpload{Filename: filename, Data: bytes.NewReader(msg.MediaBytes)}, caption)
+	if len(mediaBytes) > 0 {
+		filename := strings.TrimSpace(mediaFilename)
+		if filename == "" { filename = defaultMediaFilename(mediaType) }
+		return sendMediaUpload(ctx, b, userID, mediaType, &models.InputFileUpload{Filename: filename, Data: bytes.NewReader(mediaBytes)}, caption)
 	}
-	if msg.MediaFileID != "" { return sendMediaByFileID(ctx, b, userID, msg.MediaType, msg.MediaFileID, caption) }
+	if msg.MediaFileID != "" { return sendMediaByFileID(ctx, b, userID, mediaType, msg.MediaFileID, caption) }
 	return fmt.Errorf("no media bytes or media file id")
+}
+
+func isOggAudioFile(filename, mimeType string) bool {
+	ext := strings.ToLower(filepath.Ext(filename))
+	mimeType = strings.ToLower(strings.TrimSpace(mimeType))
+	return ext == ".oga" || ext == ".ogg" || ext == ".opus" || mimeType == "audio/ogg" || mimeType == "audio/opus"
 }
 
 func defaultMediaFilename(mediaType string) string {
