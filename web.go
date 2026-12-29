@@ -2117,7 +2117,7 @@ var chatTemplate = template.Must(template.New("chat").Funcs(template.FuncMap{
             <div class="voice-message">
               <span class="voice-icon" aria-hidden="true">🎙</span>
               <div class="voice-player">
-                <audio controls preload="metadata" src="{{.MediaURL}}" type="audio/ogg">Ваш браузер не поддерживает воспроизведение аудио.</audio>
+                <audio controls preload="metadata"><source src="{{.MediaURL}}" type="audio/ogg">Ваш браузер не поддерживает воспроизведение аудио.</audio>
                 <span class="voice-label">Голосовое сообщение</span>
               </div>
             </div>
