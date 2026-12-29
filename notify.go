@@ -26,9 +26,7 @@ func sendNotification(ctx context.Context, b *bot.Bot, userID int64, text string
 		ParseMode: models.ParseModeHTML,
 		ReplyMarkup: &models.ReplyKeyboardMarkup{
 			Keyboard: [][]models.KeyboardButton{
-				{{Text: "💬 Мои диалоги"}, {Text: "📊 Статистика"}},
-				{{Text: "📁 Медиафайлы"}, {Text: "🌐 Веб-панель"}},
-				{{Text: "🏠 Главное меню"}},
+				{{Text: "💬 Мои диалоги"}, {Text: "🌐 Веб-панель"}},
 			},
 			ResizeKeyboard: true,
 			IsPersistent:   true,
