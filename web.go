@@ -3,7 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -23,6 +25,7 @@ type WebServer struct {
 	bot           *bot.Bot
 	addr          string
 	token         string
+	primaryAdminID int64
 	maxMediaBytes int64
 
 	server *http.Server
@@ -84,7 +87,7 @@ type chatPageData struct {
 	Limit        int
 }
 
-func NewWebServer(store *MessageStore, botClient *bot.Bot, addr, token string, maxMediaBytes int64) *WebServer {
+func NewWebServer(store *MessageStore, botClient *bot.Bot, addr, token string, maxMediaBytes int64, primaryAdminID int64) *WebServer {
 	if strings.TrimSpace(addr) == "" {
 		addr = ":8090"
 	}
@@ -96,8 +99,9 @@ func NewWebServer(store *MessageStore, botClient *bot.Bot, addr, token string, m
 		store:         store,
 		bot:           botClient,
 		addr:          addr,
-		token:         strings.TrimSpace(token),
-		maxMediaBytes: maxMediaBytes,
+		token:          strings.TrimSpace(token),
+		primaryAdminID: primaryAdminID,
+		maxMediaBytes:  maxMediaBytes,
 	}
 
 	mux := http.NewServeMux()
@@ -144,49 +148,77 @@ func (ws *WebServer) withAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (ws *WebServer) authorize(w http.ResponseWriter, r *http.Request) (allowed bool, redirected bool) {
-	if ws.token == "" {
-		return true, false
+func signWebSession(secret string, userID, expiresAt int64) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write([]byte(fmt.Sprintf("%d:%d", userID, expiresAt)))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func validWebSession(secret string, primaryAdminID int64, rawUserID, rawExpiresAt, signature string, now time.Time) bool {
+	userID, err := strconv.ParseInt(rawUserID, 10, 64)
+	if err != nil || userID <= 0 || userID != primaryAdminID {
+		return false
 	}
+	expiresAt, err := strconv.ParseInt(rawExpiresAt, 10, 64)
+	if err != nil || expiresAt <= now.Unix() || expiresAt > now.Add(15*24*time.Hour).Unix() {
+		return false
+	}
+	expected, err := hex.DecodeString(signWebSession(secret, userID, expiresAt))
+	if err != nil {
+		return false
+	}
+	provided, err := hex.DecodeString(signature)
+	return err == nil && hmac.Equal(provided, expected)
+}
 
-	queryToken := strings.TrimSpace(r.URL.Query().Get("token"))
-	if queryToken != "" {
-		if secureEqual(queryToken, ws.token) {
-			http.SetCookie(w, &http.Cookie{
-				Name:     webAuthCookieName,
-				Value:    ws.token,
-				Path:     "/",
-				HttpOnly: true,
-				SameSite: http.SameSiteLaxMode,
-				MaxAge:   86400 * 14,
-			})
-
-			cleanURL := *r.URL
-			q := cleanURL.Query()
-			q.Del("token")
-			cleanURL.RawQuery = q.Encode()
-			http.Redirect(w, r, cleanURL.String(), http.StatusFound)
-			return false, true
-		}
+func (ws *WebServer) authorize(w http.ResponseWriter, r *http.Request) (allowed bool, redirected bool) {
+	if ws.token == "" || ws.primaryAdminID <= 0 {
 		return false, false
 	}
 
-	if headerToken := strings.TrimSpace(r.Header.Get("X-Spy-Token")); secureEqual(headerToken, ws.token) {
-		return true, false
+	query := r.URL.Query()
+	uid, exp, sig := query.Get("uid"), query.Get("exp"), query.Get("sig")
+	if uid != "" || exp != "" || sig != "" {
+		if !validWebSession(ws.token, ws.primaryAdminID, uid, exp, sig, time.Now()) {
+			return false, false
+		}
+		cookieValue := strings.Join([]string{uid, exp, sig}, "|")
+		maxAge := int(time.Until(time.Unix(mustParseInt64(exp), 0)).Seconds())
+		if maxAge < 1 {
+			return false, false
+		}
+		http.SetCookie(w, &http.Cookie{
+			Name:     webAuthCookieName,
+			Value:    cookieValue,
+			Path:     "/",
+			HttpOnly: true,
+			Secure:   r.TLS != nil,
+			SameSite: http.SameSiteLaxMode,
+			MaxAge:   maxAge,
+		})
+		cleanURL := *r.URL
+		q := cleanURL.Query()
+		q.Del("uid")
+		q.Del("exp")
+		q.Del("sig")
+		q.Del("token")
+		cleanURL.RawQuery = q.Encode()
+		http.Redirect(w, r, cleanURL.String(), http.StatusFound)
+		return false, true
 	}
 
-	if cookie, err := r.Cookie(webAuthCookieName); err == nil && secureEqual(cookie.Value, ws.token) {
-		return true, false
+	if cookie, err := r.Cookie(webAuthCookieName); err == nil {
+		parts := strings.Split(cookie.Value, "|")
+		if len(parts) == 3 && validWebSession(ws.token, ws.primaryAdminID, parts[0], parts[1], parts[2], time.Now()) {
+			return true, false
+		}
 	}
-
 	return false, false
 }
 
-func secureEqual(a, b string) bool {
-	if a == "" || b == "" {
-		return false
-	}
-	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
+func mustParseInt64(value string) int64 {
+	parsed, _ := strconv.ParseInt(value, 10, 64)
+	return parsed
 }
 
 func (ws *WebServer) handleIndex(w http.ResponseWriter, r *http.Request) {
