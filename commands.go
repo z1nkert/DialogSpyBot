@@ -37,8 +37,6 @@ func handleCommandMessage(
 		text = "/media"
 	case "🌐 Веб-панель":
 		text = "/web"
-	case "⚙️ Помощь":
-		text = "/help"
 	case "🏠 Главное меню":
 		text = "/start"
 	default:
@@ -87,12 +85,6 @@ func handleCommandMessage(
 	}
 
 	switch command {
-	case "/help":
-		if isAdmin {
-			sendNotification(ctx, b, userID, adminHelpText())
-		} else {
-			sendNotification(ctx, b, userID, guestHelpText())
-		}
 	case "/stats":
 		handleStatsCommand(ctx, b, store, userID, isAdmin)
 	case "/web":
@@ -120,7 +112,7 @@ func handleCommandMessage(
 			ctx,
 			b,
 			userID,
-			fmt.Sprintf("%s Неизвестная команда. Нажми /help", botStyle.Warn),
+			fmt.Sprintf("%s Неизвестная команда.", botStyle.Warn),
 		)
 	}
 }
