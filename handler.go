@@ -162,7 +162,7 @@ func handleUpdate(
 			queueDeletedMessageNotification(b, recipientIDs, getChatTitle(deleted.Chat), original)
 		}
 	}
-}}
+}
 
 func saveMessageSnapshot(
 	ctx context.Context,
