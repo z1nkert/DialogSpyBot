@@ -84,10 +84,15 @@ type BotUserSummary struct {
 }
 
 type ConversationEvent struct {
+ MessageID int
  EventType string
  Text string
  Caption string
  MediaType string
+ MediaFileID string
+ MediaFilename string
+ MediaMIME string
+ MediaBytes []byte
  ActorName string
  OccurredAt time.Time
 }
@@ -1696,7 +1701,12 @@ func (ms *MessageStore) EventsByConversationForOwner(ctx context.Context, conver
 
 func (ms *MessageStore) eventsByConversation(ctx context.Context, conversationID, ownerUserID int64, admin bool, limit int) ([]ConversationEvent, error) {
  if limit<=0 { limit=50 }; if limit>200 { limit=200 }
- query:=`SELECT e.event_type, e.text, e.caption, COALESCE(e.media_type,''), COALESCE(NULLIF(m.from_username,''),NULLIF(m.from_name,''),''), e.created_at
+ query:=`SELECT e.message_id, e.event_type, e.text, e.caption,
+ COALESCE(e.media_type,''), COALESCE(e.media_file_id,''),
+ COALESCE(m.media_filename,''), COALESCE(m.media_mime,''),
+ m.media_bytes,
+ COALESCE(NULLIF(m.from_username,''),NULLIF(m.from_name,''),''),
+ e.created_at
  FROM message_events e
  LEFT JOIN messages m ON m.conversation_id=e.conversation_id AND m.message_id=e.message_id
  JOIN conversations c ON c.id=e.conversation_id
@@ -1706,7 +1716,7 @@ func (ms *MessageStore) eventsByConversation(ctx context.Context, conversationID
  rows,err:=ms.db.Query(ctx,query,conversationID,admin,ownerUserID,limit)
  if err!=nil{return nil,err};defer rows.Close()
  out:=make([]ConversationEvent,0)
- for rows.Next(){var item ConversationEvent;if err:=rows.Scan(&item.EventType,&item.Text,&item.Caption,&item.MediaType,&item.ActorName,&item.OccurredAt);err!=nil{return nil,err};out=append(out,item)}
+ for rows.Next(){var item ConversationEvent;if err:=rows.Scan(&item.MessageID,&item.EventType,&item.Text,&item.Caption,&item.MediaType,&item.MediaFileID,&item.MediaFilename,&item.MediaMIME,&item.MediaBytes,&item.ActorName,&item.OccurredAt);err!=nil{return nil,err};out=append(out,item)}
  return out,rows.Err()
 }
 
