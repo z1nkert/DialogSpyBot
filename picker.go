@@ -58,8 +58,14 @@ func renderPicker(ctx context.Context,b *bot.Bot,store *MessageStore,userID int6
 }
 func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:"Отправь username (можно без @) или часть имени. Для отмены отправь /cancel."})}
 func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,store *MessageStore,access *AccessControl)bool{
- if msg==nil||msg.From==nil||msg.Text==""{return false};uid:=msg.From.ID;pickerMu.Lock();st,ok:=pickerStates[uid];if ok{delete(pickerStates,uid)};pickerMu.Unlock();if !ok{return false}
- if strings.TrimSpace(msg.Text)=="/cancel"{sendNotification(ctx,b,uid,"Поиск отменён.");return true};if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return true}
+ if msg==nil||msg.From==nil||msg.Text==""{return false};uid:=msg.From.ID;incoming:=strings.TrimSpace(msg.Text)
+ // Persistent keyboard shortcuts and slash commands must never be swallowed as search terms.
+ if strings.HasPrefix(incoming,"/") || incoming=="💬 Мои диалоги" || incoming=="📊 Статистика" || incoming=="📁 Медиафайлы" || incoming=="🌐 Веб-панель" || incoming=="⚙️ Помощь" || incoming=="🏠 Главное меню" {
+  pickerMu.Lock();delete(pickerStates,uid);pickerMu.Unlock()
+  return false
+ }
+ pickerMu.Lock();st,ok:=pickerStates[uid];if ok{delete(pickerStates,uid)};pickerMu.Unlock();if !ok{return false}
+ if incoming=="/cancel"{sendNotification(ctx,b,uid,"Поиск отменён.");return true};if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return true}
  pickerMu.Lock();pickerStates[uid]=pickerState{mode:st.mode,query:strings.TrimPrefix(strings.TrimSpace(msg.Text),"@")};pickerMu.Unlock()
  renderPicker(ctx,b,store,uid,access.IsAdmin(uid),st.mode,msg.Text,0);return true
 }
