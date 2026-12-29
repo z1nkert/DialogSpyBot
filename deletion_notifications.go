@@ -102,7 +102,7 @@ func flushDeletedNotificationBatch(key deletedNotificationKey) {
 		occurredAt = time.Now()
 	}
 	message := fmt.Sprintf(
-		"%s удалил(а) %s %s 🗑️\\n<code>%s</code>",
+		"%s удалил(а) %s %s 🗑️\n<code>%s</code>",
 		actor,
 		countLabel,
 		word,
