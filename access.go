@@ -6,6 +6,7 @@ import (
 )
 
 type AccessControl struct {
+	primaryAdminID int64
 	adminSet   map[int64]struct{}
 	adminIDs   []int64
 	allowedSet map[int64]struct{}
@@ -13,6 +14,7 @@ type AccessControl struct {
 
 func NewAccessControl(primaryAdminID int64, rawAdminIDs string, rawAllowedIDs string) *AccessControl {
 	ac := &AccessControl{
+		primaryAdminID: primaryAdminID,
 		adminSet:   make(map[int64]struct{}),
 		allowedSet: make(map[int64]struct{}),
 	}
@@ -82,4 +84,10 @@ func (ac *AccessControl) AdminIDs() []int64 {
 	out := make([]int64, len(ac.adminIDs))
 	copy(out, ac.adminIDs)
 	return out
+}
+
+// IsPrimaryAdmin reports whether the user is the sole account with global data visibility.
+// Other configured administrators retain their allowed access but are owner-scoped.
+func (ac *AccessControl) IsPrimaryAdmin(id int64) bool {
+	return ac != nil && id > 0 && id == ac.primaryAdminID
 }

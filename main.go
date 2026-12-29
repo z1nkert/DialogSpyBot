@@ -125,7 +125,7 @@ func main() {
 		log.Fatalf("failed to init bot: %v", err)
 	}
 
-	webServer := NewWebServer(store, b, webAddr, webToken, mediaMaxBytes)
+	webServer := NewWebServer(store, b, webAddr, webToken, mediaMaxBytes, accessControl.PrimaryAdminID())
 	startMediaBackfillWorker(
 		ctx,
 		store,

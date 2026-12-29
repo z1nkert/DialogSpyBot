@@ -52,6 +52,7 @@ func handleCommandMessage(
 
 	userID := msg.From.ID
 	isAdmin := access.IsAdmin(userID)
+	canViewAll := access.IsPrimaryAdmin(userID)
 	if err := store.UpsertSubscriber(ctx, userID, msg.From.Username, fullName(msg.From), isAdmin, userID); err != nil {
 		log.Printf("failed to upsert subscriber %d: %v", userID, err)
 	}
@@ -67,7 +68,7 @@ func handleCommandMessage(
 		return
 	}
 
-	if !isAdmin {
+	if !canViewAll {
 		if !access.IsAllowed(userID) {
 			sendNotification(ctx, b, userID, guestRestrictedText())
 			return
@@ -86,26 +87,26 @@ func handleCommandMessage(
 
 	switch command {
 	case "/stats":
-		handleStatsCommand(ctx, b, store, userID, isAdmin)
+		handleStatsCommand(ctx, b, store, userID, canViewAll)
 	case "/web":
-		if !isAdmin {
+		if !canViewAll {
 			sendNotification(ctx, b, userID, guestRestrictedText())
 			return
 		}
 		handleWebCommand(ctx, b, userID, webPublicURL, webToken)
 	case "/chats":
 		if len(args) == 0 {
-			showConversationPicker(ctx, b, store, userID, isAdmin, "history")
+			showConversationPicker(ctx, b, store, userID, canViewAll, "history")
 		} else {
-			handleChatsCommand(ctx, b, store, userID, args, isAdmin)
+			handleChatsCommand(ctx, b, store, userID, args, canViewAll)
 		}
 	case "/history":
-		handleHistoryCommand(ctx, b, store, userID, args, isAdmin)
+		handleHistoryCommand(ctx, b, store, userID, args, canViewAll)
 	case "/media":
 		if len(args) == 0 {
-			showConversationPicker(ctx, b, store, userID, isAdmin, "media")
+			showConversationPicker(ctx, b, store, userID, canViewAll, "media")
 		} else {
-			handleMediaCommand(ctx, b, store, userID, args, isAdmin)
+			handleMediaCommand(ctx, b, store, userID, args, canViewAll)
 		}
 	default:
 		sendNotification(
@@ -135,16 +136,24 @@ func handleWebCommand(
 		return
 	}
 
-	link := webPublicURL
-	if webToken != "" {
-		parsed, err := url.Parse(webPublicURL)
-		if err == nil {
-			q := parsed.Query()
-			q.Set("token", webToken)
-			parsed.RawQuery = q.Encode()
-			link = parsed.String()
-		}
+	if strings.TrimSpace(webToken) == "" {
+		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Веб-панель отключена: не задан WEB_UI_TOKEN.", botStyle.Warn))
+		return
 	}
+
+	link := webPublicURL
+	parsed, err := url.Parse(webPublicURL)
+	if err != nil {
+		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Некорректный WEB_PUBLIC_URL.", botStyle.Warn))
+		return
+	}
+	expiresAt := time.Now().Add(14 * 24 * time.Hour).Unix()
+	q := parsed.Query()
+	q.Set("uid", strconv.FormatInt(actorUserID, 10))
+	q.Set("exp", strconv.FormatInt(expiresAt, 10))
+	q.Set("sig", signWebSession(webToken, actorUserID, expiresAt))
+	parsed.RawQuery = q.Encode()
+	link = parsed.String()
 
 	sendNotification(
 		ctx,

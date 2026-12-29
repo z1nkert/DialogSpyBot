@@ -809,7 +809,7 @@ func (ms *MessageStore) UpsertBusinessAccount(
 		connectedAt = time.Now().UTC()
 	}
 
-	_, err := ms.db.Exec(
+	tag, err := ms.db.Exec(
 		ctx,
 		`INSERT INTO business_accounts (
 			business_connection_id,
@@ -832,7 +832,8 @@ func (ms *MessageStore) UpsertBusinessAccount(
 			is_enabled = EXCLUDED.is_enabled,
 			connected_at = LEAST(business_accounts.connected_at, EXCLUDED.connected_at),
 			updated_at = NOW(),
-			last_seen_at = NOW()`,
+			last_seen_at = NOW()
+		WHERE business_accounts.owner_user_id = EXCLUDED.owner_user_id`,
 		strings.TrimSpace(businessConnectionID),
 		ownerUserID,
 		strings.TrimSpace(ownerUsername),
@@ -841,7 +842,13 @@ func (ms *MessageStore) UpsertBusinessAccount(
 		isEnabled,
 		connectedAt,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errors.New("business connection owner mismatch; refusing to reassign account")
+	}
+	return nil
 }
 
 func (ms *MessageStore) BusinessOwnerID(ctx context.Context, businessConnectionID string) (int64, bool, error) {
