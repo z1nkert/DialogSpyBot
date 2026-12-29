@@ -114,6 +114,9 @@ func main() {
 		bot.WithDefaultHandler(func(ctx context.Context, b *bot.Bot, update *models.Update) {
 			handleUpdate(ctx, b, update, store, accessControl, mediaMaxBytes, webPublicURL, webToken)
 		}),
+		bot.WithCallbackQueryDataHandler("dialogspy:", bot.MatchTypePrefix, func(ctx context.Context, b *bot.Bot, update *models.Update) {
+			handleConversationPickerCallback(ctx, b, update, store, accessControl)
+		}),
 	}
 
 	b, err := bot.New(botToken, opts...)
