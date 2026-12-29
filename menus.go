@@ -72,7 +72,7 @@ func handleConversationPickerCallback(ctx context.Context, b *bot.Bot, update *m
 	}
 
 	parts := strings.Split(q.Data, ":")
-	if len(parts) != 3 || parts[0] != "dialogspy" {
+	if (len(parts) != 3 && len(parts) != 4) || parts[0] != "dialogspy" {
 		return
 	}
 	conversationID, err := strconv.ParseInt(parts[2], 10, 64)
