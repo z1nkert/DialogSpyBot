@@ -27,7 +27,7 @@ func sendNotification(ctx context.Context, b *bot.Bot, userID int64, text string
 			Keyboard: [][]models.KeyboardButton{
 				{{Text: "💬 Мои диалоги"}, {Text: "📊 Статистика"}},
 				{{Text: "📁 Медиафайлы"}, {Text: "🌐 Веб-панель"}},
-				{{Text: "⚙️ Помощь"}, {Text: "🏠 Главное меню"}},
+				{{Text: "🏠 Главное меню"}},
 			},
 			ResizeKeyboard: true,
 			IsPersistent:   true,
