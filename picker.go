@@ -25,8 +25,8 @@ func renderPicker(ctx context.Context,b *bot.Bot,store *MessageStore,userID int6
   }
   list=out
  }
- title:="Выберите собеседника · история"
- if mode=="media"{title="Выберите собеседника · медиа"}
+ title:="Выберите собеседника - история"
+ if mode=="media"{title="Выберите собеседника - медиа"}
  if query!=""{title+="\n🔎 Поиск: "+escapeHTML(query)}
  totalPages:=(len(list)+pageSize-1)/pageSize
  if totalPages==0 {
