@@ -11,6 +11,9 @@ import (
 )
 
 func showConversationPicker(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID int64, isAdmin bool, mode string) {
+	pickerMu.Lock()
+	pickerStates[actorUserID] = pickerState{mode: mode}
+	pickerMu.Unlock()
 	renderPicker(ctx, b, store, actorUserID, isAdmin, mode, "", 0)
 }
 
