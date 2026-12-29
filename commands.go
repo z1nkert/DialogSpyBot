@@ -52,6 +52,7 @@ func handleCommandMessage(
 
 	userID := msg.From.ID
 	isAdmin := access.IsAdmin(userID)
+	canViewAll := access.IsPrimaryAdmin(userID)
 	if err := store.UpsertSubscriber(ctx, userID, msg.From.Username, fullName(msg.From), isAdmin, userID); err != nil {
 		log.Printf("failed to upsert subscriber %d: %v", userID, err)
 	}
@@ -67,7 +68,7 @@ func handleCommandMessage(
 		return
 	}
 
-	if !isAdmin {
+	if !canViewAll {
 		if !access.IsAllowed(userID) {
 			sendNotification(ctx, b, userID, guestRestrictedText())
 			return
@@ -86,26 +87,26 @@ func handleCommandMessage(
 
 	switch command {
 	case "/stats":
-		handleStatsCommand(ctx, b, store, userID, isAdmin)
+		handleStatsCommand(ctx, b, store, userID, canViewAll)
 	case "/web":
-		if !isAdmin {
+		if !canViewAll {
 			sendNotification(ctx, b, userID, guestRestrictedText())
 			return
 		}
 		handleWebCommand(ctx, b, userID, webPublicURL, webToken)
 	case "/chats":
 		if len(args) == 0 {
-			showConversationPicker(ctx, b, store, userID, isAdmin, "history")
+			showConversationPicker(ctx, b, store, userID, canViewAll, "history")
 		} else {
-			handleChatsCommand(ctx, b, store, userID, args, isAdmin)
+			handleChatsCommand(ctx, b, store, userID, args, canViewAll)
 		}
 	case "/history":
-		handleHistoryCommand(ctx, b, store, userID, args, isAdmin)
+		handleHistoryCommand(ctx, b, store, userID, args, canViewAll)
 	case "/media":
 		if len(args) == 0 {
-			showConversationPicker(ctx, b, store, userID, isAdmin, "media")
+			showConversationPicker(ctx, b, store, userID, canViewAll, "media")
 		} else {
-			handleMediaCommand(ctx, b, store, userID, args, isAdmin)
+			handleMediaCommand(ctx, b, store, userID, args, canViewAll)
 		}
 	default:
 		sendNotification(
