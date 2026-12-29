@@ -18,7 +18,7 @@ func renderPicker(ctx context.Context,b *bot.Bot,store *MessageStore,userID int6
  query=strings.TrimPrefix(strings.TrimSpace(query),"@")
  if query!="" { out:=[]ConversationSummary{}; for _,c:=range list { if strings.Contains(strings.ToLower(c.ChatUsername),strings.ToLower(query))||strings.Contains(strings.ToLower(c.ChatTitle),strings.ToLower(query)){out=append(out,c)} }; list=out }
  title:="Выбор собеседника · история"; if mode=="media"{title="Выбор собеседника · медиа"}; if query!=""{title+=" · поиск "+escapeHTML(query)}
- if len(list)==0 { _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:title+"\nНичего не найдено.",ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:"🔎 Новый поиск",CallbackData:"dialogspy:search:"+mode}},{{Text:"↩️ Все",CallbackData:"dialogspy:page:"+mode+":0"}}}}}); return }
+ if len(list)==0 { _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:title+"\nНичего не найдено.",ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:"🔎 Новый поиск",CallbackData:"dialogspy:search:"+mode}},{{Text:"↩️ Все",CallbackData:"dialogspy:reset:"+mode}}}}}); return }
  if page<0{page=0}; if page>=len(list){page=len(list)-1}; c:=list[page]
  name:=strings.TrimSpace(c.ChatTitle); if name==""{name="Собеседник"}
  card:=fmt.Sprintf("%s\n\n👤 <b>%s</b>",title,escapeHTML(name)); if c.ChatUsername!=""{card+=fmt.Sprintf("\n🔗 <code>@%s</code>",escapeHTML(strings.TrimPrefix(c.ChatUsername,"@")))}
@@ -42,6 +42,7 @@ func handlePagedPickerCallback(ctx context.Context,b *bot.Bot,u *models.Update,s
  if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return};p:=strings.Split(q.Data,":");if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsAdmin(uid)
  switch p[1]{
  case "search":beginPickerSearch(ctx,b,uid,p[2])
+ case "reset":pickerMu.Lock();pickerStates[uid]=pickerState{mode:p[2]};pickerMu.Unlock();renderPicker(ctx,b,store,uid,admin,p[2],"",0)
  case "page":if len(p)!=4{return};n,e:=strconv.Atoi(p[3]);if e!=nil{return};pickerMu.Lock();st:=pickerStates[uid];pickerMu.Unlock();renderPicker(ctx,b,store,uid,admin,p[2],st.query,n)
  case "history","media","mediaitem":
   if (p[1]=="mediaitem"&&len(p)!=4)||(p[1]!="mediaitem"&&len(p)!=3){return};id,e:=strconv.ParseInt(p[2],10,64);if e!=nil||id<=0{return}
