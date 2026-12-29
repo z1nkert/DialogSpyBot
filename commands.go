@@ -273,8 +273,20 @@ func handleHistoryCommand(
  var events []ConversationEvent
  if isAdmin {events,err=store.EventsByConversation(ctx,conversationID,limit)} else {events,err=store.EventsByConversationForOwner(ctx,conversationID,actorUserID,limit)}
  if err!=nil {sendNotification(ctx,b,actorUserID,"Не удалось загрузить события.");return}
- if len(events)==0 {sendNotification(ctx,b,actorUserID,fmt.Sprintf("В диалоге «%s» пока нет удалённых или изменённых сообщений.",escapeHTML(conversation.ChatTitle)));return}
- sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\n<i>Сохранённые удаления и изменения · %d событий</i>",escapeHTML(conversation.ChatTitle),len(events)))
+ deletedOnly := len(args) > 2 && args[2] == "deleted"
+ if deletedOnly {
+  filtered := make([]ConversationEvent, 0, len(events))
+  for _, event := range events { if event.EventType == "deleted" { filtered = append(filtered, event) } }
+  events = filtered
+ }
+ if len(events)==0 {
+  label := "удалённых или изменённых сообщений"
+  if deletedOnly { label = "удалённых сообщений" }
+  sendNotification(ctx,b,actorUserID,fmt.Sprintf("В диалоге «%s» пока нет %s.",escapeHTML(conversation.ChatTitle),label));return
+ }
+ heading := "Сохранённые удаления и изменения"
+ if deletedOnly { heading = "Удалённые сообщения и медиа" }
+ sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\n<i>%s · %d событий</i>",escapeHTML(conversation.ChatTitle),heading,len(events)))
  for _,event:=range events {
   label:="✏️ <b>Изменено сообщение</b>"
   if event.EventType=="deleted" {
