@@ -399,38 +399,43 @@ func extractMediaFromMessage(msg *models.Message) (string, string) {
 }
 
 func extractMediaMetaFromMessage(msg *models.Message) (string, string, string, string) {
-	if len(msg.Photo) > 0 {
-		return "photo", msg.Photo[len(msg.Photo)-1].FileID, "photo.jpg", "image/jpeg"
-	}
-	if msg.Video != nil {
-		return "video", msg.Video.FileID, msg.Video.FileName, msg.Video.MimeType
-	}
-	if msg.Document != nil {
-		mediaType := detectMediaType(msg.Document.MimeType, msg.Document.FileName)
-		if mediaType == "" {
-			mediaType = "file"
-		}
-		return mediaType, msg.Document.FileID, msg.Document.FileName, msg.Document.MimeType
-	}
-	if msg.VideoNote != nil {
-		return "video", msg.VideoNote.FileID, "video_note.mp4", "video/mp4"
-	}
+	if msg == nil { return "", "", "", "" }
+	if len(msg.Photo) > 0 { return "photo", msg.Photo[len(msg.Photo)-1].FileID, "photo.jpg", "image/jpeg" }
+	if msg.Video != nil { return "video", msg.Video.FileID, msg.Video.FileName, msg.Video.MimeType }
 	if msg.Animation != nil {
-		return "video", msg.Animation.FileID, msg.Animation.FileName, msg.Animation.MimeType
+		filename := strings.TrimSpace(msg.Animation.FileName)
+		if filename == "" { filename = "animation.mp4" }
+		mimeType := strings.TrimSpace(msg.Animation.MimeType)
+		if mimeType == "" { mimeType = "video/mp4" }
+		return "animation", msg.Animation.FileID, filename, mimeType
+	}
+	if msg.VideoNote != nil { return "video_note", msg.VideoNote.FileID, "video_note.mp4", "video/mp4" }
+	if msg.Voice != nil {
+		mimeType := strings.TrimSpace(msg.Voice.MimeType)
+		if mimeType == "" { mimeType = "audio/ogg" }
+		return "voice", msg.Voice.FileID, "voice.ogg", mimeType
 	}
 	if msg.Audio != nil {
 		filename := strings.TrimSpace(msg.Audio.FileName)
 		if filename == "" {
 			filename = "audio"
+			if strings.Contains(strings.ToLower(msg.Audio.MimeType), "mpeg") { filename = "audio.mp3"
+			} else if strings.Contains(strings.ToLower(msg.Audio.MimeType), "ogg") { filename = "audio.ogg" }
 		}
-		return "file", msg.Audio.FileID, filename, msg.Audio.MimeType
+		return "audio", msg.Audio.FileID, filename, msg.Audio.MimeType
 	}
-	if msg.Voice != nil {
-		mimeType := strings.TrimSpace(msg.Voice.MimeType)
-		if mimeType == "" {
-			mimeType = "audio/ogg"
-		}
-		return "voice", msg.Voice.FileID, "voice.ogg", mimeType
+	if msg.Sticker != nil {
+		filename, mimeType := "sticker.webp", "image/webp"
+		if msg.Sticker.IsVideo { filename, mimeType = "sticker.webm", "video/webm"
+		} else if msg.Sticker.IsAnimated { filename, mimeType = "sticker.tgs", "application/x-tgsticker" }
+		return "sticker", msg.Sticker.FileID, filename, mimeType
+	}
+	if msg.Document != nil {
+		filename := strings.TrimSpace(msg.Document.FileName)
+		if filename == "" { filename = "file.bin" }
+		mimeType := strings.TrimSpace(msg.Document.MimeType)
+		if mimeType == "" { mimeType = "application/octet-stream" }
+		return "file", msg.Document.FileID, filename, mimeType
 	}
 	return "", "", "", ""
 }
@@ -438,20 +443,16 @@ func extractMediaMetaFromMessage(msg *models.Message) (string, string, string, s
 func detectMediaType(mimeType string, fileName string) string {
 	mimeType = strings.ToLower(strings.TrimSpace(mimeType))
 	switch {
-	case strings.HasPrefix(mimeType, "image/"):
-		return "photo"
-	case strings.HasPrefix(mimeType, "video/"):
-		return "video"
+	case strings.HasPrefix(mimeType, "image/"): return "photo"
+	case strings.HasPrefix(mimeType, "video/"): return "video"
+	case strings.HasPrefix(mimeType, "audio/"): return "audio"
 	}
-
 	ext := strings.ToLower(filepath.Ext(fileName))
 	switch ext {
-	case ".jpg", ".jpeg", ".png", ".webp", ".heic":
-		return "photo"
-	case ".mp4", ".mov", ".m4v", ".webm":
-		return "video"
-	default:
-		return ""
+	case ".jpg", ".jpeg", ".png", ".webp", ".heic": return "photo"
+	case ".mp4", ".mov", ".m4v", ".webm": return "video"
+	case ".mp3", ".m4a", ".aac", ".flac", ".wav", ".oga", ".ogg": return "audio"
+	default: return ""
 	}
 }
 
@@ -464,14 +465,15 @@ func messageMainContent(text, caption string) string {
 
 func mediaTypeLabel(mediaType string) string {
 	switch mediaType {
-	case "photo":
-		return "фото"
-	case "video":
-		return "видео"
-	case "file":
-		return "файл"
-	default:
-		return "медиа"
+	case "photo": return "фото"
+	case "video": return "видео"
+	case "animation": return "анимация / GIF"
+	case "video_note": return "видеосообщение-кружок"
+	case "voice": return "голосовое сообщение"
+	case "audio": return "аудиофайл"
+	case "sticker": return "стикер"
+	case "file": return "документ / файл"
+	default: return "медиа"
 	}
 }
 
