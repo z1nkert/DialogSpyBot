@@ -147,7 +147,6 @@ func handleUpdate(
 		deleted := update.DeletedBusinessMessages
 		bizConnID := deleted.BusinessConnectionID
 		chatID := deleted.Chat.ID
-		chatTitle := getChatTitle(deleted.Chat)
 		now := time.Now().UTC()
 		recipientIDs := recipientIDsByConnection(ctx, store, bizConnID)
 
@@ -160,59 +159,7 @@ func handleUpdate(
 			if !exists {
 				continue
 			}
-
-			if original.Text != "" {
-				notification := fmt.Sprintf(
-					"🗑 <b>%s</b>\n"+
-						"━━━━━━━━━━━━━━━\n"+
-						"%s",
-					chatTitle,
-					escapeHTML(original.Text),
-				)
-				notifyUserIDs(ctx, b, recipientIDs, notification)
-			}
-
-			if original.MediaType != "" {
-				prefix := fmt.Sprintf(
-					"🗑 <b>%s</b>\n<b>Удалено:</b> %s\n<b>От:</b> %s\n<b>Сообщение:</b> <code>#%d</code>",
-					escapeHTML(chatTitle),
-					escapeHTML(mediaTypeLabel(original.MediaType)),
-					escapeHTML(storedSender(original)),
-					original.MessageID,
-				)
-
-				delivered := false
-				var lastErr error
-				for _, userID := range recipientIDs {
-					if err := sendStoredMedia(ctx, b, userID, original, prefix); err != nil {
-						lastErr = err
-						continue
-					}
-					delivered = true
-				}
-				if delivered {
-					continue
-				}
-
-				notification := fmt.Sprintf(
-					"🗑 <b>%s</b>\n"+
-						"━━━━━━━━━━━━━━━\n"+
-						"<i>Удалено %s</i>",
-					chatTitle,
-					mediaTypeLabel(original.MediaType),
-				)
-				if original.Caption != "" {
-					notification += "\n" + escapeHTML(original.Caption)
-				}
-				if lastErr != nil {
-					notification += "\n\n" + fmt.Sprintf(
-						"%s Не удалось отправить медиа: <code>%s</code>",
-						botStyle.Warn,
-						escapeHTML(lastErr.Error()),
-					)
-				}
-				notifyUserIDs(ctx, b, recipientIDs, notification)
-			}
+			queueDeletedMessageNotification(b, recipientIDs, getChatTitle(deleted.Chat), original)
 		}
 	}
 }
