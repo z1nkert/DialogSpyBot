@@ -110,6 +110,7 @@ func main() {
 			models.AllowedUpdateBusinessMessage,
 			models.AllowedUpdateEditedBusinessMessage,
 			models.AllowedUpdateDeletedBusinessMessages,
+			models.AllowedUpdateCallbackQuery,
 		}),
 		bot.WithDefaultHandler(func(ctx context.Context, b *bot.Bot, update *models.Update) {
 			handleUpdate(ctx, b, update, store, accessControl, mediaMaxBytes, webPublicURL, webToken)
