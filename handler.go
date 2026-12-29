@@ -24,6 +24,9 @@ func handleUpdate(
 ) {
 	if update.Message != nil && update.Message.Text != "" {
 		if update.Message.From != nil {
+			if handlePickerSearchText(ctx, b, update.Message, store, access) {
+				return
+			}
 			handleCommandMessage(ctx, b, update.Message, store, access, webPublicURL, webToken)
 		}
 		return
