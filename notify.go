@@ -109,6 +109,8 @@ func sendStoredMedia(
 				filename = "photo.jpg"
 			case "video":
 				filename = "video.mp4"
+			case "voice":
+				filename = "voice.ogg"
 			default:
 				filename = "file.bin"
 			}
@@ -135,6 +137,15 @@ func sendStoredMedia(
 				Caption:           caption,
 				ParseMode:         models.ParseModeHTML,
 				SupportsStreaming: true,
+			})
+			return err
+		case "voice":
+			file.Filename = "voice.ogg"
+			_, err := b.SendVoice(ctx, &bot.SendVoiceParams{
+				ChatID:    userID,
+				Voice:     file,
+				Caption:   caption,
+				ParseMode: models.ParseModeHTML,
 			})
 			return err
 		case "file":
@@ -183,6 +194,14 @@ func sendMediaByFileID(
 			Caption:           caption,
 			ParseMode:         models.ParseModeHTML,
 			SupportsStreaming: true,
+		})
+		return err
+	case "voice":
+		_, err := b.SendVoice(ctx, &bot.SendVoiceParams{
+			ChatID:    userID,
+			Voice:     &models.InputFileString{Data: mediaFileID},
+			Caption:   caption,
+			ParseMode: models.ParseModeHTML,
 		})
 		return err
 	case "file":
@@ -234,6 +253,15 @@ func sendMediaByUpload(
 			Caption:           caption,
 			ParseMode:         models.ParseModeHTML,
 			SupportsStreaming: true,
+		})
+		return err
+	case "voice":
+		upload.Filename = "voice.ogg"
+		_, err = b.SendVoice(ctx, &bot.SendVoiceParams{
+			ChatID:    userID,
+			Voice:     upload,
+			Caption:   caption,
+			ParseMode: models.ParseModeHTML,
 		})
 		return err
 	case "file":
