@@ -37,8 +37,6 @@ func handleCommandMessage(
 		text = "/media"
 	case "🌐 Веб-панель":
 		text = "/web"
-	case "🏠 Главное меню":
-		text = "/start"
 	default:
 		if !strings.HasPrefix(text, "/") {
 			return
