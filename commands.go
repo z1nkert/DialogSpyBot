@@ -282,24 +282,30 @@ func handleHistoryCommand(
  if isAdmin {events,err=store.EventsByConversation(ctx,conversationID,limit)} else {events,err=store.EventsByConversationForOwner(ctx,conversationID,actorUserID,limit)}
  if err!=nil {sendNotification(ctx,b,actorUserID,"Не удалось загрузить события.");return}
  if len(events)==0 {sendNotification(ctx,b,actorUserID,fmt.Sprintf("В диалоге «%s» пока нет удалённых или изменённых сообщений.",escapeHTML(conversation.ChatTitle)));return}
- var out strings.Builder
- out.WriteString(fmt.Sprintf("🗂 <b>%s</b>\n<i>Только удаления и изменения</i>\n\n",escapeHTML(conversation.ChatTitle)))
+ sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\n<i>Сохранённые удаления и изменения · %d событий</i>",escapeHTML(conversation.ChatTitle),len(events)))
  for _,event:=range events {
-  label:="✏️ Изменено сообщение"
+  label:="✏️ <b>Изменено сообщение</b>"
   if event.EventType=="deleted" {
    switch event.MediaType {
-   case "photo": label="🗑️ Удалено фото"
-   case "video": label="🗑️ Удалено видео"
-   case "audio","voice": label="🗑️ Удалено аудио"
-   case "document","file": label="🗑️ Удалён файл"
-   default: label="🗑️ Удалено сообщение"
+   case "photo": label="🗑️ <b>Удалено фото</b>"
+   case "video": label="🗑️ <b>Удалено видео</b>"
+   case "file": label="🗑️ <b>Удалён файл</b>"
+   default: label="🗑️ <b>Удалено сообщение</b>"
    }
-  } else if event.MediaType=="photo" { label="✏️ Изменено фото" } else if event.MediaType=="video" { label="✏️ Изменено видео" }
-  out.WriteString(fmt.Sprintf("%s\n",label))
-  if event.ActorName!="" {out.WriteString(fmt.Sprintf("👤 %s\n",escapeHTML(strings.TrimPrefix(event.ActorName,"@"))))}
-  out.WriteString(fmt.Sprintf("🕒 %s\n\n",event.OccurredAt.Local().Format("02.01.2006 · 15:04")))
+  } else if event.MediaType=="photo" { label="✏️ <b>Изменено фото</b>" } else if event.MediaType=="video" { label="✏️ <b>Изменено видео</b>" }
+  header:=fmt.Sprintf("%s\n👤 %s\n🕒 %s\n<code>ID: %d</code>",label,escapeHTML(strings.TrimPrefix(event.ActorName,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),event.MessageID)
+  content:=strings.TrimSpace(event.Text)
+  if content=="" {content=strings.TrimSpace(event.Caption)}
+  if event.MediaType!="" && (event.MediaFileID!="" || len(event.MediaBytes)>0) {
+   media:=StoredMessage{MediaType:event.MediaType,MediaFileID:event.MediaFileID,MediaFilename:event.MediaFilename,MediaMIME:event.MediaMIME,MediaBytes:event.MediaBytes,Caption:event.Caption}
+   if err:=sendStoredMedia(ctx,b,actorUserID,media,header);err!=nil {
+    sendNotification(ctx,b,actorUserID,header+"\n⚠️ Не удалось открыть сохранённое медиа: "+escapeHTML(err.Error()))
+   }
+   continue
+  }
+  if content!="" {header+="\n\n<blockquote>"+escapeHTML(content)+"</blockquote>"} else {header+="\n\n<i>Текст или медиа не были сохранены.</i>"}
+  sendLongNotification(ctx,b,actorUserID,header)
  }
- sendLongNotification(ctx,b,actorUserID,strings.TrimSpace(out.String()))
 }
 
 func handleMediaCommand(
