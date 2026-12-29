@@ -348,7 +348,7 @@ func (ws *WebServer) handleChat(w http.ResponseWriter, r *http.Request) {
 		view := chatMessageView{
 			MessageID:   msg.MessageID,
 			Sender:      sender,
-			At:          msg.MessageDate.Local().Format("02 Jan 2006 15:04"),
+			At:          msg.MessageDate.UTC().Format(time.RFC3339Nano),
 			Text:        msg.Text,
 			Caption:     msg.Caption,
 			MediaType:   msg.MediaType,
@@ -365,7 +365,7 @@ func (ws *WebServer) handleChat(w http.ResponseWriter, r *http.Request) {
 		if revisions := revisionsByMessage[msg.MessageID]; len(revisions) > 1 {
 			prev := revisions[len(revisions)-2]
 			view.HasPrevious = true
-			view.PreviousAt = prev.OccurredAt.Local().Format("02 Jan 2006 15:04")
+			view.PreviousAt = prev.OccurredAt.UTC().Format(time.RFC3339Nano)
 			view.PreviousText = prev.Text
 			view.PreviousCaption = prev.Caption
 			view.EditCount = len(revisions) - 1
@@ -952,6 +952,21 @@ var indexTemplate = template.Must(template.New("index").Funcs(template.FuncMap{
       *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
     }
 
+    .voice-message {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      max-width: 420px;
+      padding: 10px 12px;
+      border-radius: 16px;
+      background: rgba(112, 91, 220, .12);
+      border: 1px solid rgba(139, 158, 195, .2);
+    }
+    .voice-icon { font-size: 1.35rem; flex: 0 0 auto; }
+    .voice-player { min-width: 0; flex: 1; }
+    .voice-player audio { display: block; width: 100%; min-width: 220px; max-width: 330px; height: 38px; }
+    .voice-label { display: block; margin-top: 4px; color: var(--muted); font-size: .78rem; }
+    .local-time { white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -1002,6 +1017,19 @@ var indexTemplate = template.Must(template.New("index").Funcs(template.FuncMap{
       {{end}}
     </div>
   </div>
+  <script>
+    // Render UTC timestamps in each viewer's own browser timezone.
+    document.querySelectorAll("time.local-time[datetime]").forEach((node) => {
+      const date = new Date(node.dateTime);
+      if (!Number.isNaN(date.getTime())) {
+        node.textContent = new Intl.DateTimeFormat(undefined, {
+          year: "numeric", month: "2-digit", day: "2-digit",
+          hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+        }).format(date);
+        node.title = Intl.DateTimeFormat().resolvedOptions().timeZone || "local time";
+      }
+    });
+  </script>
 </body>
 </html>
 `))
@@ -2062,14 +2090,14 @@ var chatTemplate = template.Must(template.New("chat").Funcs(template.FuncMap{
       <article class="msg {{if .IsOwner}}owner{{end}}">
         <div class="head">
           <span>{{.Sender}} · #{{.MessageID}}</span>
-          <span>{{.At}} {{if .StatusLabel}} · <span class="status">{{.StatusLabel}}</span>{{end}}</span>
+          <span><time class="local-time" datetime="{{.At}}">{{.At}}</time> {{if .StatusLabel}} · <span class="status">{{.StatusLabel}}</span>{{end}}</span>
         </div>
         {{if .Text}}<div class="body">{{.Text}}</div>{{end}}
         {{if .Caption}}<div class="cap">📌 {{.Caption}}</div>{{end}}
         {{if .ReplyToID}}<div class="reply">↪ reply to #{{.ReplyToID}}</div>{{end}}
         {{if .HasPrevious}}
         <div class="previous">
-          <div class="previous-head">Предыдущая версия · {{.PreviousAt}} · правок: {{.EditCount}}</div>
+          <div class="previous-head">Предыдущая версия · <time class="local-time" datetime="{{.PreviousAt}}">{{.PreviousAt}}</time> · правок: {{.EditCount}}</div>
           {{if .PreviousText}}<div class="previous-body">{{.PreviousText}}</div>{{end}}
           {{if .PreviousCaption}}<div class="previous-cap">📌 {{.PreviousCaption}}</div>{{end}}
         </div>
@@ -2080,6 +2108,14 @@ var chatTemplate = template.Must(template.New("chat").Funcs(template.FuncMap{
             <img class="media-photo" src="{{.MediaURL}}" loading="lazy" alt="photo" />
           {{else if eq .MediaType "video"}}
             <video class="media-video" controls preload="metadata" src="{{.MediaURL}}"></video>
+          {{else if eq .MediaType "voice"}}
+            <div class="voice-message">
+              <span class="voice-icon" aria-hidden="true">🎙</span>
+              <div class="voice-player">
+                <audio controls preload="metadata" src="{{.MediaURL}}">Ваш браузер не поддерживает воспроизведение аудио.</audio>
+                <span class="voice-label">Голосовое сообщение</span>
+              </div>
+            </div>
           {{else}}
             <a href="{{.MediaURL}}">Скачать медиа</a>
           {{end}}

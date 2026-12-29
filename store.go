@@ -593,7 +593,7 @@ func (ms *MessageStore) ListConversationsForOwner(ctx context.Context, ownerUser
 			COALESCE(c.chat_username, ''),
 			COUNT(m.id) AS message_count,
 			COUNT(m.id) FILTER (WHERE m.media_type IS NOT NULL) AS media_count,
-			MAX(m.updated_at) AS last_message_at,
+			MAX(m.message_date) AS last_message_at,
 			COALESCE((
 				SELECT CASE
 					WHEN lm.is_deleted THEN '[deleted]'
@@ -604,7 +604,7 @@ func (ms *MessageStore) ListConversationsForOwner(ctx context.Context, ownerUser
 				END
 				FROM messages lm
 				WHERE lm.conversation_id = c.id
-				ORDER BY lm.updated_at DESC, lm.id DESC
+				ORDER BY lm.message_date DESC, lm.id DESC
 				LIMIT 1
 			), '') AS preview
 		FROM conversations c
@@ -1431,7 +1431,7 @@ func (ms *MessageStore) ListConversationsPaged(
 				COUNT(*) FILTER (
 					WHERE m.media_type IS NOT NULL
 				) AS media_count,
-				MAX(m.updated_at) AS last_message_at
+				MAX(m.message_date) AS last_message_at
 			FROM messages m
 			WHERE m.conversation_id = c.id
 		) AS stats ON TRUE
@@ -1446,7 +1446,7 @@ func (ms *MessageStore) ListConversationsPaged(
 				END AS preview
 			FROM messages m
 			WHERE m.conversation_id = c.id
-			ORDER BY m.updated_at DESC, m.id DESC
+			ORDER BY m.message_date DESC, m.id DESC
 			LIMIT 1
 		) AS last_message ON TRUE
 		WHERE (

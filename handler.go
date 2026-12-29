@@ -426,7 +426,11 @@ func extractMediaMetaFromMessage(msg *models.Message) (string, string, string, s
 		return "file", msg.Audio.FileID, filename, msg.Audio.MimeType
 	}
 	if msg.Voice != nil {
-		return "file", msg.Voice.FileID, "voice.ogg", msg.Voice.MimeType
+		mimeType := strings.TrimSpace(msg.Voice.MimeType)
+		if mimeType == "" {
+			mimeType = "audio/ogg"
+		}
+		return "voice", msg.Voice.FileID, "voice.ogg", mimeType
 	}
 	return "", "", "", ""
 }
