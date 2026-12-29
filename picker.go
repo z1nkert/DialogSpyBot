@@ -60,7 +60,7 @@ func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){
 func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,store *MessageStore,access *AccessControl)bool{
  if msg==nil||msg.From==nil||msg.Text==""{return false};uid:=msg.From.ID;incoming:=strings.TrimSpace(msg.Text)
  // Persistent keyboard shortcuts and slash commands must never be swallowed as search terms.
- if strings.HasPrefix(incoming,"/") || incoming=="💬 Мои диалоги" || incoming=="📊 Статистика" || incoming=="📁 Медиафайлы" || incoming=="🌐 Веб-панель" || incoming=="⚙️ Помощь" || incoming=="🏠 Главное меню" {
+ if (strings.HasPrefix(incoming,"/") && incoming!="/cancel") || incoming=="💬 Мои диалоги" || incoming=="📊 Статистика" || incoming=="📁 Медиафайлы" || incoming=="🌐 Веб-панель" || incoming=="⚙️ Помощь" || incoming=="🏠 Главное меню" {
   pickerMu.Lock();delete(pickerStates,uid);pickerMu.Unlock()
   return false
  }
