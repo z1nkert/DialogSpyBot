@@ -132,7 +132,7 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 		}
 		rows = append(rows, []models.InlineKeyboardButton{{
 			Text: name,
-			CallbackData: fmt.Sprintf("dialogspy:%s:%d", mode, conv.ID),
+			CallbackData: fmt.Sprintf("dialogspy:open:%d", conv.ID),
 		}})
 	}
 
@@ -196,8 +196,16 @@ func handlePagedPickerCallback(ctx context.Context,b *bot.Bot,u *models.Update,s
  case "search":beginPickerSearch(ctx,b,uid,p[2])
  case "reset":pickerMu.Lock();pickerStates[uid]=pickerState{mode:p[2]};pickerMu.Unlock();renderPicker(ctx,b,store,uid,admin,p[2],"",0)
  case "page":if len(p)!=4{return};n,e:=strconv.Atoi(p[3]);if e!=nil{return};pickerMu.Lock();st:=pickerStates[uid];pickerMu.Unlock();renderPicker(ctx,b,store,uid,admin,p[2],st.query,n)
- case "history","media","mediaitem":
-  if (p[1]=="mediaitem"&&len(p)!=4)||(p[1]!="mediaitem"&&len(p)!=3){return};id,e:=strconv.ParseInt(p[2],10,64);if e!=nil||id<=0{return}
-  if p[1]=="history"{handleHistoryCommand(ctx,b,store,uid,[]string{strconv.FormatInt(id,10),"30"},admin)}else if p[1]=="media"{showMediaPicker(ctx,b,store,uid,id,admin)}else{mid,e:=strconv.Atoi(p[3]);if e==nil&&mid>0{sendSelectedMedia(ctx,b,store,uid,id,mid,admin)}}
+ case "open":
+  if len(p)!=3{return};id,e:=strconv.ParseInt(p[2],10,64);if e!=nil||id<=0{return};showConversationActions(ctx,b,store,uid,id,admin)
+ case "action":
+  if len(p)!=4{return};id,e:=strconv.ParseInt(p[3],10,64);if e!=nil||id<=0{return}
+  switch p[2] {
+  case "history": handleHistoryCommand(ctx,b,store,uid,[]string{strconv.FormatInt(id,10),"30"},admin)
+  case "deleted": handleHistoryCommand(ctx,b,store,uid,[]string{strconv.FormatInt(id,10),"50","deleted"},admin)
+  case "photo","video","voice","file","other": showMediaPicker(ctx,b,store,uid,id,admin,p[2])
+  }
+ case "mediaitem":
+  if len(p)!=4{return};id,e:=strconv.ParseInt(p[2],10,64);if e!=nil||id<=0{return};mid,e:=strconv.Atoi(p[3]);if e==nil&&mid>0{sendSelectedMedia(ctx,b,store,uid,id,mid,admin)}
  }
 }
