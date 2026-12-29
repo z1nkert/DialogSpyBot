@@ -89,7 +89,7 @@ func handleUpdate(
 			occurredAt = time.Unix(int64(edited.EditDate), 0)
 		}
 		notification := fmt.Sprintf(
-			"%s изменил(а) сообщение ✏️\\n<code>%s</code>",
+			"%s изменил(а) сообщение ✏️\n<code>%s</code>",
 			formatEventActor(fullName(edited.From), edited.From.Username, edited.From.ID),
 			occurredAt.Local().Format("02.01.2006 15:04"),
 		)
