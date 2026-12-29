@@ -266,114 +266,40 @@ func handleChatsCommand(
 }
 
 func handleHistoryCommand(
-	ctx context.Context,
-	b *bot.Bot,
-	store *MessageStore,
-	actorUserID int64,
-	args []string,
-	isAdmin bool,
+ ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID int64, args []string, isAdmin bool,
 ) {
-	if len(args) == 0 {
-		sendNotification(ctx, b, actorUserID, "Использование: <code>/history &lt;conversation_id&gt; [limit]</code>")
-		return
-	}
-
-	conversationID, err := strconv.ParseInt(args[0], 10, 64)
-	if err != nil || conversationID <= 0 {
-		sendNotification(ctx, b, actorUserID, "conversation_id должен быть положительным числом")
-		return
-	}
-
-	limit := 30
-	if len(args) > 1 {
-		parsed, err := strconv.Atoi(args[1])
-		if err != nil || parsed <= 0 {
-			sendNotification(ctx, b, actorUserID, "limit должен быть положительным числом")
-			return
-		}
-		limit = parsed
-	}
-
-	var conversation ConversationSummary
-	var found bool
-	if isAdmin {
-		conversation, found, err = store.ConversationByID(ctx, conversationID)
-	} else {
-		conversation, found, err = store.ConversationByIDForOwner(ctx, conversationID, actorUserID)
-	}
-	if err != nil {
-		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения диалога: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
-		return
-	}
-	if !found {
-		sendNotification(ctx, b, actorUserID, "Диалог не найден")
-		return
-	}
-
-	var history []StoredMessage
-	if isAdmin {
-		history, err = store.HistoryByConversation(ctx, conversationID, limit)
-	} else {
-		history, err = store.HistoryByConversationForOwner(ctx, conversationID, actorUserID, limit)
-	}
-	if err != nil {
-		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Ошибка чтения истории: <code>%s</code>", botStyle.Warn, escapeHTML(err.Error())))
-		return
-	}
-	if len(history) == 0 {
-		sendNotification(ctx, b, actorUserID, "В этом диалоге пока нет сообщений")
-		return
-	}
-
-	var builder strings.Builder
-	builder.WriteString(fmt.Sprintf(
-		"%s <b>История #%d</b> %s\n━━━━━━━━━━━━━━━\n",
-		botStyle.Doc,
-		conversation.ID,
-		escapeHTML(conversation.ChatTitle),
-	))
-	builder.WriteString(fmt.Sprintf(
-		"Сообщений в диалоге: <b>%d</b> | Показано: <b>%d</b>\n",
-		conversation.MessageCount,
-		len(history),
-	))
-	builder.WriteString("━━━━━━━━━━━━━━━\n")
-
-	for _, item := range history {
-		builder.WriteString(fmt.Sprintf(
-			"🕒 <code>%s</code>  <b>%s</b>  <code>#%d</code>\n",
-			item.MessageDate.Local().Format("02.01 15:04"),
-			escapeHTML(storedSender(item)),
-			item.MessageID,
-		))
-
-		if item.IsDeleted {
-			builder.WriteString("<i>Удалено</i>\n")
-		}
-		if item.EditedAt != nil {
-			builder.WriteString("<i>Редактировалось</i>\n")
-		}
-		if item.Text != "" {
-			builder.WriteString(escapeHTML(item.Text))
-			builder.WriteString("\n")
-		}
-		if item.Caption != "" {
-			builder.WriteString("📌 ")
-			builder.WriteString(escapeHTML(item.Caption))
-			builder.WriteString("\n")
-		}
-		if item.MediaType != "" {
-			builder.WriteString("📎 ")
-			builder.WriteString(escapeHTML(mediaTypeLabel(item.MediaType)))
-			builder.WriteString("\n")
-		}
-		if item.ReplyToMessageID > 0 {
-			builder.WriteString(fmt.Sprintf("↪️ reply to <code>#%d</code>\n", item.ReplyToMessageID))
-		}
-		builder.WriteString("━━━━━━━━━━━━━━━\n")
-	}
-
-	sendLongNotification(ctx, b, actorUserID, builder.String())
+ if len(args)==0 { sendNotification(ctx,b,actorUserID,"Выбери собеседника в разделе «Мои диалоги»."); return }
+ conversationID,err:=strconv.ParseInt(args[0],10,64)
+ if err!=nil||conversationID<=0 { sendNotification(ctx,b,actorUserID,"Не удалось определить собеседника."); return }
+ limit:=50
+ if len(args)>1 { if parsed,e:=strconv.Atoi(args[1]);e==nil&&parsed>0 {limit=parsed} }
+ var conversation ConversationSummary
+ var found bool
+ if isAdmin { conversation,found,err=store.ConversationByID(ctx,conversationID) } else { conversation,found,err=store.ConversationByIDForOwner(ctx,conversationID,actorUserID) }
+ if err!=nil {sendNotification(ctx,b,actorUserID,"Не удалось открыть события диалога.");return}
+ if !found {sendNotification(ctx,b,actorUserID,"Диалог не найден.");return}
+ var events []ConversationEvent
+ if isAdmin {events,err=store.EventsByConversation(ctx,conversationID,limit)} else {events,err=store.EventsByConversationForOwner(ctx,conversationID,actorUserID,limit)}
+ if err!=nil {sendNotification(ctx,b,actorUserID,"Не удалось загрузить события.");return}
+ if len(events)==0 {sendNotification(ctx,b,actorUserID,fmt.Sprintf("В диалоге «%s» пока нет удалённых или изменённых сообщений.",escapeHTML(conversation.ChatTitle)));return}
+ var out strings.Builder
+ out.WriteString(fmt.Sprintf("🗂 <b>%s</b>\n<i>Только удаления и изменения</i>\n\n",escapeHTML(conversation.ChatTitle)))
+ for _,event:=range events {
+  label:="✏️ Изменено сообщение"
+  if event.EventType=="deleted" {
+   switch event.MediaType {
+   case "photo": label="🗑️ Удалено фото"
+   case "video": label="🗑️ Удалено видео"
+   case "audio","voice": label="🗑️ Удалено аудио"
+   case "document","file": label="🗑️ Удалён файл"
+   default: label="🗑️ Удалено сообщение"
+   }
+  } else if event.MediaType=="photo" { label="✏️ Изменено фото" } else if event.MediaType=="video" { label="✏️ Изменено видео" }
+  out.WriteString(fmt.Sprintf("%s\n",label))
+  if event.ActorName!="" {out.WriteString(fmt.Sprintf("👤 %s\n",escapeHTML(strings.TrimPrefix(event.ActorName,"@"))))}
+  out.WriteString(fmt.Sprintf("🕒 %s\n\n",event.OccurredAt.Local().Format("02.01.2006 · 15:04")))
+ }
+ sendLongNotification(ctx,b,actorUserID,strings.TrimSpace(out.String()))
 }
 
 func handleMediaCommand(
