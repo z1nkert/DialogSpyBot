@@ -102,11 +102,19 @@ func handleCommandMessage(
 		}
 		handleWebCommand(ctx, b, userID, webPublicURL, webToken)
 	case "/chats":
-		handleChatsCommand(ctx, b, store, userID, args, isAdmin)
+		if len(args) == 0 {
+			showConversationPicker(ctx, b, store, userID, isAdmin, "history")
+		} else {
+			handleChatsCommand(ctx, b, store, userID, args, isAdmin)
+		}
 	case "/history":
 		handleHistoryCommand(ctx, b, store, userID, args, isAdmin)
 	case "/media":
-		handleMediaCommand(ctx, b, store, userID, args, isAdmin)
+		if len(args) == 0 {
+			showConversationPicker(ctx, b, store, userID, isAdmin, "media")
+		} else {
+			handleMediaCommand(ctx, b, store, userID, args, isAdmin)
+		}
 	default:
 		sendNotification(
 			ctx,
