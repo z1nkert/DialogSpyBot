@@ -134,32 +134,36 @@ func handleWebCommand(
 ) {
 	webPublicURL = strings.TrimSpace(webPublicURL)
 	if webPublicURL == "" {
-		sendNotification(
-			ctx,
-			b,
-			actorUserID,
-			fmt.Sprintf("%s WEB_PUBLIC_URL не задан. Добавь в .env: <code>http://localhost:8090</code>", botStyle.Warn),
-		)
+		sendNotification(ctx, b, actorUserID,
+			fmt.Sprintf("%s WEB_PUBLIC_URL не задан. Добавь публичный адрес веб-панели в настройки Railway.", botStyle.Warn))
 		return
 	}
 
-	link := webPublicURL
+	parsed, err := url.Parse(webPublicURL)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") {
+		sendNotification(ctx, b, actorUserID,
+			fmt.Sprintf("%s WEB_PUBLIC_URL должен быть полным публичным адресом, начинающимся с https:// или http://.", botStyle.Warn))
+		return
+	}
 	if webToken != "" {
-		parsed, err := url.Parse(webPublicURL)
-		if err == nil {
-			q := parsed.Query()
-			q.Set("token", webToken)
-			parsed.RawQuery = q.Encode()
-			link = parsed.String()
-		}
+		q := parsed.Query()
+		q.Set("token", webToken)
+		parsed.RawQuery = q.Encode()
 	}
 
-	sendNotification(
-		ctx,
-		b,
-		actorUserID,
-		fmt.Sprintf("%s <b>Веб-интерфейс досье</b>\n<code>%s</code>", botStyle.Web, escapeHTML(link)),
-	)
+	link := parsed.String()
+	_, err = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: actorUserID,
+		Text: fmt.Sprintf("%s <b>Веб-интерфейс досье</b>\nНажми кнопку ниже, чтобы сразу открыть панель в браузере.", botStyle.Web),
+		ReplyMarkup: &models.InlineKeyboardMarkup{
+			InlineKeyboard: [][]models.InlineKeyboardButton{{
+				{Text: "🌐 Открыть веб-панель", URL: link},
+			}},
+		},
+	})
+	if err != nil {
+		log.Printf("failed to send web panel button to %d: %v", actorUserID, err)
+	}
 }
 
 func handleStatsCommand(ctx context.Context, b *bot.Bot, store *MessageStore, actorUserID int64, isAdmin bool) {
