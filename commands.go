@@ -286,7 +286,7 @@ func handleHistoryCommand(
  }
  heading := "Сохранённые удаления и изменения"
  if deletedOnly { heading = "Удалённые сообщения и медиа" }
- sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\\n<i>%s · %d событий</i>",escapeHTML(conversation.ChatTitle),heading,len(events)))
+ sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\n<i>%s · %d событий</i>",escapeHTML(conversation.ChatTitle),heading,len(events)))
  for _,event:=range events {
   label:="✏️ <b>Изменено сообщение</b>"
   if event.EventType=="deleted" {
