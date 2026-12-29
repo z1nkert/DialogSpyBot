@@ -136,16 +136,24 @@ func handleWebCommand(
 		return
 	}
 
-	link := webPublicURL
-	if webToken != "" {
-		parsed, err := url.Parse(webPublicURL)
-		if err == nil {
-			q := parsed.Query()
-			q.Set("token", webToken)
-			parsed.RawQuery = q.Encode()
-			link = parsed.String()
-		}
+	if strings.TrimSpace(webToken) == "" {
+		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Веб-панель отключена: не задан WEB_UI_TOKEN.", botStyle.Warn))
+		return
 	}
+
+	link := webPublicURL
+	parsed, err := url.Parse(webPublicURL)
+	if err != nil {
+		sendNotification(ctx, b, actorUserID, fmt.Sprintf("%s Некорректный WEB_PUBLIC_URL.", botStyle.Warn))
+		return
+	}
+	expiresAt := time.Now().Add(14 * 24 * time.Hour).Unix()
+	q := parsed.Query()
+	q.Set("uid", strconv.FormatInt(actorUserID, 10))
+	q.Set("exp", strconv.FormatInt(expiresAt, 10))
+	q.Set("sig", signWebSession(webToken, actorUserID, expiresAt))
+	parsed.RawQuery = q.Encode()
+	link = parsed.String()
 
 	sendNotification(
 		ctx,
