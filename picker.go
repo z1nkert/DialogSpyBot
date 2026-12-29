@@ -11,50 +11,169 @@ import (
 type pickerState struct { mode, query string }
 var pickerMu sync.Mutex
 var pickerStates = map[int64]pickerState{}
-func renderPicker(ctx context.Context,b *bot.Bot,store *MessageStore,userID int64,admin bool,mode,query string,page int) {
- const pageSize = 5
- var list []ConversationSummary
- var err error
- if admin { list,err=store.ListConversations(ctx,500) } else { list,err=store.ListConversationsForOwner(ctx,userID,500) }
- if err!=nil { sendNotification(ctx,b,userID,"Не удалось загрузить собеседников."); return }
- query=strings.TrimPrefix(strings.TrimSpace(query),"@")
- if query!="" {
-  out:=[]ConversationSummary{}
-  for _,c:=range list {
-   if strings.Contains(strings.ToLower(c.ChatUsername),strings.ToLower(query))||strings.Contains(strings.ToLower(c.ChatTitle),strings.ToLower(query)){out=append(out,c)}
-  }
-  list=out
- }
- title:="Выберите собеседника - история"
- if mode=="media"{title="Выберите собеседника - медиа"}
- if query!=""{title+="\n🔎 Поиск: "+escapeHTML(query)}
- totalPages:=(len(list)+pageSize-1)/pageSize
- if totalPages==0 {
-  _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:title+"\nНичего не найдено.",ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{
-   {{Text:"🔎 Новый поиск",CallbackData:"dialogspy:search:"+mode}},
-   {{Text:"↩️ Все собеседники",CallbackData:"dialogspy:reset:"+mode}},
-  }}})
-  return
- }
- if page<0{page=0};if page>=totalPages{page=totalPages-1}
- first:=page*pageSize
- last:=first+pageSize;if last>len(list){last=len(list)}
- rows:=make([][]models.InlineKeyboardButton,0,pageSize+2)
- for i:=first;i<last;i++ {
-  conv:=list[i]
-  name:=strings.TrimSpace(conv.ChatTitle);if name==""{name="Собеседник"}
-  if conv.ChatUsername!="" { name+=" · @"+strings.TrimPrefix(conv.ChatUsername,"@") }
-  if len([]rune(name))>58{name=string([]rune(name)[:55])+"…"}
-  rows=append(rows,[]models.InlineKeyboardButton{{Text:name,CallbackData:fmt.Sprintf("dialogspy:%s:%d",mode,conv.ID)}})
- }
- nav:=[]models.InlineKeyboardButton{}
- if page>0{nav=append(nav,models.InlineKeyboardButton{Text:"⬅️ Назад",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page-1)})}
- if page<totalPages-1{nav=append(nav,models.InlineKeyboardButton{Text:"➡️ Далее",CallbackData:fmt.Sprintf("dialogspy:page:%s:%d",mode,page+1)})}
- if len(nav)>0{rows=append(rows,nav)}
- rows=append(rows,[]models.InlineKeyboardButton{{Text:"🔎 Поиск по username / имени",CallbackData:"dialogspy:search:"+mode}})
- if query!=""{rows=append(rows,[]models.InlineKeyboardButton{{Text:"↩️ Сбросить поиск",CallbackData:"dialogspy:reset:"+mode}})}
- text:=fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",title,first+1,last,len(list),page+1,totalPages)
- _,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:text,ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:rows}})
+func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID int64, admin bool, mode, query string, page int) {
+	const pageSize = 5
+	var list []ConversationSummary
+	var err error
+	if admin {
+		list, err = store.ListConversations(ctx, 500)
+	} else {
+		list, err = store.ListConversationsForOwner(ctx, userID, 500)
+	}
+	if err != nil {
+		sendNotification(ctx, b, userID, "Не удалось загрузить собеседников.")
+		return
+	}
+
+	query = strings.TrimPrefix(strings.TrimSpace(query), "@")
+	if query != "" {
+		filtered := make([]ConversationSummary, 0)
+		for _, c := range list {
+			if strings.Contains(strings.ToLower(c.ChatUsername), strings.ToLower(query)) ||
+				strings.Contains(strings.ToLower(c.ChatTitle), strings.ToLower(query)) {
+				filtered = append(filtered, c)
+			}
+		}
+		list = filtered
+	}
+
+	title := "Выберите собеседника — история"
+	if mode == "media" {
+		title = "Выберите собеседника — медиа"
+	}
+	if query != "" {
+		title += "\n🔎 Поиск: " + escapeHTML(query)
+	}
+
+	// Keep this week's conversations together. Older chats begin on the
+	// next page, even when the current week's page has fewer than five chats.
+	var recent, older []ConversationSummary
+	if query == "" {
+		now := time.Now()
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+		daysSinceMonday := (int(today.Weekday()) + 6) % 7
+		weekStart := today.AddDate(0, 0, -daysSinceMonday)
+		for _, c := range list {
+			if c.LastMessageAt != nil && !c.LastMessageAt.Before(weekStart) {
+				recent = append(recent, c)
+			} else {
+				older = append(older, c)
+			}
+		}
+	} else {
+		recent = list
+	}
+
+	recentPages := (len(recent) + pageSize - 1) / pageSize
+	olderPages := (len(older) + pageSize - 1) / pageSize
+	totalPages := recentPages + olderPages
+	if query != "" {
+		totalPages = recentPages
+	}
+	if totalPages == 0 {
+		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+			ChatID: userID,
+			Text: title + "\nНичего не найдено.",
+			ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{
+				{{Text: "🔎 Новый поиск", CallbackData: "dialogspy:search:" + mode}},
+				{{Text: "↩️ Все собеседники", CallbackData: "dialogspy:reset:" + mode}},
+			}},
+		})
+		return
+	}
+	if page < 0 {
+		page = 0
+	}
+	if page >= totalPages {
+		page = totalPages - 1
+	}
+
+	var pageItems []ConversationSummary
+	var first int
+	sectionTitle := ""
+	if query != "" {
+		first = page * pageSize
+		last := first + pageSize
+		if last > len(recent) {
+			last = len(recent)
+		}
+		pageItems = recent[first:last]
+	} else if page < recentPages {
+		first = page * pageSize
+		last := first + pageSize
+		if last > len(recent) {
+			last = len(recent)
+		}
+		pageItems = recent[first:last]
+		sectionTitle = "🗓️ Активные на этой неделе"
+	} else {
+		olderPage := page - recentPages
+		first = len(recent) + olderPage*pageSize
+		last := olderPage*pageSize + pageSize
+		if last > len(older) {
+			last = len(older)
+		}
+		pageItems = older[olderPage*pageSize:last]
+		sectionTitle = "📂 Более ранние чаты"
+	}
+
+	rows := make([][]models.InlineKeyboardButton, 0, pageSize+2)
+	for _, conv := range pageItems {
+		name := strings.TrimSpace(conv.ChatTitle)
+		if name == "" {
+			name = "Собеседник"
+		}
+		if conv.ChatUsername != "" {
+			name += " · @" + strings.TrimPrefix(conv.ChatUsername, "@")
+		}
+		if len([]rune(name)) > 58 {
+			name = string([]rune(name)[:55]) + "…"
+		}
+		rows = append(rows, []models.InlineKeyboardButton{{
+			Text: name,
+			CallbackData: fmt.Sprintf("dialogspy:%s:%d", mode, conv.ID),
+		}})
+	}
+
+	nav := []models.InlineKeyboardButton{}
+	if page > 0 {
+		nav = append(nav, models.InlineKeyboardButton{
+			Text: "⬅️ Назад",
+			CallbackData: fmt.Sprintf("dialogspy:page:%s:%d", mode, page-1),
+		})
+	}
+	if page < totalPages-1 {
+		nav = append(nav, models.InlineKeyboardButton{
+			Text: "➡️ Далее",
+			CallbackData: fmt.Sprintf("dialogspy:page:%s:%d", mode, page+1),
+		})
+	}
+	if len(nav) > 0 {
+		rows = append(rows, nav)
+	}
+	rows = append(rows, []models.InlineKeyboardButton{{
+		Text: "🔎 Поиск по username / имени",
+		CallbackData: "dialogspy:search:" + mode,
+	}})
+	if query != "" {
+		rows = append(rows, []models.InlineKeyboardButton{{
+			Text: "↩️ Сбросить поиск",
+			CallbackData: "dialogspy:reset:" + mode,
+		}})
+	}
+
+	displayTitle := title
+	if sectionTitle != "" {
+		displayTitle += "\n" + sectionTitle
+	}
+	lastDisplayed := first + len(pageItems)
+	messageText := fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",
+		displayTitle, first+1, lastDisplayed, len(list), page+1, totalPages)
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: userID,
+		Text: messageText,
+		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: rows},
+	})
 }
 func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:"Отправь username (можно без @) или часть имени. Для отмены отправь /cancel."})}
 func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,store *MessageStore,access *AccessControl)bool{
