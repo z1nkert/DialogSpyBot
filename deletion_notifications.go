@@ -17,20 +17,9 @@ func queueDeletedMessageNotification(b *bot.Bot, recipients []int64, chatTitle s
 		return
 	}
 
-	sender := strings.TrimSpace(msg.FromName)
-	if sender == "" {
-		sender = strings.TrimSpace(storedSender(msg))
-	}
-	if sender == "" {
-		sender = "Неизвестный отправитель"
-	}
-
-	actor := formatEventActor(sender, msg.FromUsername, msg.FromUserID)
 	message := fmt.Sprintf(
-		"%s удалил(а) сообщение 🗑️\n<b>Чат:</b> %s\n<code>%s</code>",
-		actor,
+		"🗑️ Удалено сообщение\n<b>Чат:</b> %s",
 		escapeHTML(chatTitle),
-		msg.MessageDate.Local().Format("02.01.2006"),
 	)
 
 	for _, userID := range recipients {
