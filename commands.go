@@ -296,41 +296,58 @@ func handleHistoryCommand(
  if deletedOnly { heading = "Удалённые сообщения и медиа" }
  sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\n<i>%s · показано %d событий</i>",escapeHTML(conversation.ChatTitle),heading,len(events)))
  for _,event:=range events {
-  label := "💬 <b>Новое сообщение</b>"
-  switch event.EventType {
-  case "edited":
-   label = "✏️ <b>Изменено сообщение</b>"
-  case "deleted":
-   label = "🗑️ <b>Удалено сообщение</b>"
-  case "reply_backup":
-   label = "💾 <b>Медиа сохранено по ответу</b>"
-  }
-  if event.MediaType!="" {
-   mediaLabel:=mediaTypeLabel(event.MediaType)
-   switch event.EventType {
-   case "created": label=fmt.Sprintf("📎 <b>Новое сообщение · %s</b>",escapeHTML(mediaLabel))
-   case "edited": label=fmt.Sprintf("✏️ <b>Изменено · %s</b>",escapeHTML(mediaLabel))
-   case "deleted": label=fmt.Sprintf("🗑️ <b>Удалено · %s</b>",escapeHTML(mediaLabel))
-   case "reply_backup": label=fmt.Sprintf("💾 <b>Сохранено · %s</b>",escapeHTML(mediaLabel))
-   }
-  }
+  label:=conversationEventLabel(event)
   actor:=strings.TrimSpace(event.ActorName)
   if actor=="" {actor="Неизвестный собеседник"}
-  header:=fmt.Sprintf("%s\n👤 %s\n🕒 %s\n<code>ID: %d</code>",label,escapeHTML(strings.TrimPrefix(actor,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),event.MessageID)
-  content:=strings.TrimSpace(event.Text)
-  if content=="" {content=strings.TrimSpace(event.Caption)}
-  if event.MediaType!="" && (event.MediaFileID!="" || len(event.MediaBytes)>0) {
-   media:=StoredMessage{MediaType:event.MediaType,MediaFileID:event.MediaFileID,MediaFilename:event.MediaFilename,MediaMIME:event.MediaMIME,MediaBytes:event.MediaBytes,Caption:event.Caption}
-   if err:=sendStoredMedia(ctx,b,actorUserID,media,header);err!=nil {
-    sendNotification(ctx,b,actorUserID,header+"\n⚠️ Не удалось открыть сохранённое медиа: "+escapeHTML(err.Error()))
-   }
-   continue
-  }
-  if content!="" {header+="\n\n<blockquote>"+escapeHTML(content)+"</blockquote>"} else {header+="\n\n<i>Текст или медиа не были сохранены.</i>"}
-  sendLongNotification(ctx,b,actorUserID,header)
+  preview:=strings.TrimSpace(event.Text)
+  if preview=="" {preview=strings.TrimSpace(event.Caption)}
+  if preview=="" && event.MediaType!="" {preview=mediaTypeLabel(event.MediaType)}
+  if preview=="" {preview="Открыть подробности события"}
+  preview=strings.Join(strings.Fields(preview)," ")
+  if len([]rune(preview))>90 {preview=string([]rune(preview)[:87])+"…"}
+  card:=fmt.Sprintf("%s\n👤 %s\n<code>%s</code>\n%s",label,escapeHTML(strings.TrimPrefix(actor,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),escapeHTML(preview))
+  _,_=b.SendMessage(ctx,&bot.SendMessageParams{
+   ChatID:actorUserID,
+   Text:card,
+   ParseMode:models.ParseModeHTML,
+   ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:"Показать →",CallbackData:fmt.Sprintf("dialogspy:event:%d:%d",conversationID,event.EventID)}}}},
+  })
  }
 }
 
+func conversationEventLabel(event ConversationEvent) string {
+ switch event.EventType {
+ case "edited":
+  if event.MediaType!="" {return "✏️ Изменено · "+mediaTypeLabel(event.MediaType)}
+  return "✏️ Изменено сообщение"
+ case "deleted":
+  if event.MediaType!="" {return "🗑 Удалено · "+mediaTypeLabel(event.MediaType)}
+  return "🗑 Удалено сообщение"
+ case "reply_backup":
+  if event.MediaType!="" {return "💾 Сохранено по ответу · "+mediaTypeLabel(event.MediaType)}
+  return "💾 Сохранение по ответу"
+ default:
+  if event.MediaType!="" {return "📎 Новое сообщение · "+mediaTypeLabel(event.MediaType)}
+  return "💬 Новое сообщение"
+ }
+}
+
+func showConversationEvent(ctx context.Context,b *bot.Bot,store *MessageStore,actorUserID,conversationID,eventID int64,isAdmin bool) {
+ event,found,err:=store.EventByID(ctx,conversationID,eventID,actorUserID,isAdmin)
+ if err!=nil || !found {sendNotification(ctx,b,actorUserID,"Событие не найдено или у вас нет доступа.");return}
+ actor:=strings.TrimSpace(event.ActorName)
+ if actor=="" {actor="Неизвестный собеседник"}
+ header:=fmt.Sprintf("%s\n👤 %s\n🕒 %s\n<code>ID: %d</code>",escapeHTML(conversationEventLabel(event)),escapeHTML(strings.TrimPrefix(actor,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),event.MessageID)
+ content:=strings.TrimSpace(event.Text)
+ if content=="" {content=strings.TrimSpace(event.Caption)}
+ if event.MediaType!="" && (event.MediaFileID!="" || len(event.MediaBytes)>0) {
+  media:=StoredMessage{MediaType:event.MediaType,MediaFileID:event.MediaFileID,MediaFilename:event.MediaFilename,MediaMIME:event.MediaMIME,MediaBytes:event.MediaBytes,Caption:event.Caption}
+  if err:=sendStoredMedia(ctx,b,actorUserID,media,header);err!=nil {sendNotification(ctx,b,actorUserID,header+"\n⚠️ Не удалось открыть сохранённое медиа: "+escapeHTML(err.Error()))}
+  return
+ }
+ if content!="" {header+="\n\n<blockquote>"+escapeHTML(content)+"</blockquote>"} else {header+="\n\n<i>Текст или медиа не были сохранены.</i>"}
+ sendLongNotification(ctx,b,actorUserID,header)
+}
 func handleMediaCommand(
 	ctx context.Context,
 	b *bot.Bot,
