@@ -95,6 +95,10 @@ func main() {
 	}
 	defer store.Close()
 
+	if err := loadUserLanguages(ctx, store); err != nil {
+		log.Printf("failed to load user languages: %v", err)
+	}
+
 	if updated, err := store.RecalculateOwnerFlags(ctx); err != nil {
 		log.Printf("owner flags recalculation failed: %v", err)
 	} else if updated > 0 {
