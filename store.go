@@ -1000,8 +1000,8 @@ func (ms *MessageStore) UpsertSubscriber(
 		userID,
 		strings.TrimSpace(username),
 		strings.TrimSpace(fullName),
-		isAdmin,
 		deliveryChatID,
+		isAdmin,
 	)
 	return err
 }
