@@ -80,18 +80,40 @@ func handleUpdate(
 
 	if update.EditedBusinessMessage != nil {
 		edited := update.EditedBusinessMessage
+
+		// Read the previous snapshot before SaveMessage replaces it with the edited version.
+		previous, previousExists, err := store.Get(ctx, edited.BusinessConnectionID, edited.Chat.ID, edited.ID)
+		if err != nil {
+			log.Printf("failed to load previous message version: %v", err)
+		}
 		if err := saveMessageSnapshot(ctx, b, store, edited, "edited", mediaMaxBytes); err != nil {
 			log.Printf("failed to save edited message: %v", err)
 		}
 
-		occurredAt := time.Now()
-		if edited.EditDate > 0 {
-			occurredAt = time.Unix(int64(edited.EditDate), 0)
+		oldText := "Предыдущая версия не была сохранена"
+		if previousExists {
+			oldText = messageMainContent(previous.Text, previous.Caption)
+			if strings.TrimSpace(oldText) == "" {
+				oldText = "Без текста"
+			}
+		}
+		newText := messageMainContent(edited.Text, edited.Caption)
+		if strings.TrimSpace(newText) == "" {
+			newText = "Без текста"
+		}
+
+		actor := "Администратор"
+		if edited.From != nil {
+			actor = escapeHTML(fullName(edited.From))
+			if edited.From.Username != "" {
+				actor += " (@" + escapeHTML(strings.TrimPrefix(edited.From.Username, "@")) + ")"
+			}
 		}
 		notification := fmt.Sprintf(
-			"%s изменил(а) сообщение ✏️\n<code>%s</code>",
-			formatEventActor(fullName(edited.From), edited.From.Username, edited.From.ID),
-			occurredAt.Local().Format("02.01.2006 15:04"),
+			"%s изменил(а) сообщение:\n\n<b>Old:</b>\n<blockquote>%s</blockquote>\n\n<b>New:</b>\n<blockquote>%s</blockquote>\n\n@DialogSpyBot",
+			actor,
+			escapeHTML(oldText),
+			escapeHTML(newText),
 		)
 		notifyRecipientsByConnection(ctx, b, store, edited.BusinessConnectionID, notification)
 		return
