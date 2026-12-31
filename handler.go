@@ -110,7 +110,7 @@ func handleUpdate(
 			}
 		}
 		notification := fmt.Sprintf(
-			"%s изменил(а) сообщение:\n\n<b>Old:</b>\n<blockquote>%s</blockquote>\n\n<b>New:</b>\n<blockquote>%s</blockquote>\n\n@DialogSpyBot",
+			"%s изменил(а) сообщение:\n\n<b>Old:</b>\n<blockquote>%s</blockquote>\n\n<b>New:</b>\n<blockquote>%s</blockquote>\n\n@DialogKeeper",
 			actor,
 			escapeHTML(oldText),
 			escapeHTML(newText),
