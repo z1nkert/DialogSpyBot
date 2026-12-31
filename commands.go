@@ -73,6 +73,11 @@ func handleCommandMessage(
 		return
 	}
 
+	if command == "/languages" {
+		showLanguagePicker(ctx, b, userID)
+		return
+	}
+
 	if !canViewAll {
 		if !access.IsAllowed(userID) {
 			sendNotification(ctx, b, userID, guestRestrictedText())
@@ -106,7 +111,11 @@ func handleCommandMessage(
 			handleChatsCommand(ctx, b, store, userID, args, canViewAll)
 		}
 	case "/history":
-		handleHistoryCommand(ctx, b, store, userID, args, canViewAll)
+		if len(args) == 0 {
+			showConversationPicker(ctx, b, store, userID, canViewAll, "history")
+		} else {
+			handleHistoryCommand(ctx, b, store, userID, args, canViewAll)
+		}
 	case "/media":
 		if len(args) == 0 {
 			showConversationPicker(ctx, b, store, userID, canViewAll, "media")
@@ -582,4 +591,72 @@ func dialogKeeperAboutText() string {
 		"🌐 <b>Веб-панель</b> — дополнительный интерфейс для работы с архивом.\n\n" +
 		"Бот продолжает работать, даже когда вы оффлайн.\n\n" +
 		"<i>Демонстрационные видео изменения и удаления сообщений будут добавлены отдельно.</i>"
+}
+
+func registerBotCommands(ctx context.Context, b *bot.Bot) {
+	for _, language := range []string{"ru", "en"} {
+		_, err := b.SetMyCommands(ctx, &bot.SetMyCommandsParams{
+			Commands: languageBotCommands(language),
+			Scope: &models.BotCommandScopeAllPrivateChats{},
+			LanguageCode: language,
+		})
+		if err != nil {
+			log.Printf("failed to register %s bot commands: %v", language, err)
+		}
+	}
+	_, err := b.SetMyCommands(ctx, &bot.SetMyCommandsParams{
+		Commands: languageBotCommands("en"),
+		Scope: &models.BotCommandScopeAllPrivateChats{},
+	})
+	if err != nil {
+		log.Printf("failed to register default bot commands: %v", err)
+	}
+}
+
+func languageBotCommands(language string) []models.BotCommand {
+	if language == "ru" {
+		return []models.BotCommand{
+			{Command: "start", Description: "Запустить бота"},
+			{Command: "languages", Description: "Выбрать язык"},
+			{Command: "stats", Description: "Статистика диалогов"},
+			{Command: "history", Description: "История сообщений"},
+		}
+	}
+	return []models.BotCommand{
+		{Command: "start", Description: "Start the bot"},
+		{Command: "languages", Description: "Change language"},
+		{Command: "stats", Description: "View chat statistics"},
+		{Command: "history", Description: "View message history"},
+	}
+}
+
+func showLanguagePicker(ctx context.Context, b *bot.Bot, userID int64) {
+	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
+		ChatID: userID,
+		Text: "Выберите язык меню команд:",
+		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{
+			{{Text: "🇷🇺 Русский", CallbackData: "dialogspy:language:ru"}},
+			{{Text: "🇬🇧 English", CallbackData: "dialogspy:language:en"}},
+		}},
+	})
+}
+
+func setUserCommandLanguage(ctx context.Context, b *bot.Bot, userID int64, language string) {
+	if language != "ru" && language != "en" {
+		return
+	}
+	_, err := b.SetMyCommands(ctx, &bot.SetMyCommandsParams{
+		Commands: languageBotCommands(language),
+		Scope: &models.BotCommandScopeChat{ChatID: userID},
+	})
+	if err != nil {
+		log.Printf("failed to set command language for user %d: %v", userID, err)
+		sendNotification(ctx, b, userID, "Не удалось изменить язык меню команд.")
+		return
+	}
+	if language == "ru" {
+		sendNotification(ctx, b, userID, "Язык меню команд установлен: русский.")
+	} else {
+		sendNotification(ctx, b, userID, "Command menu language set to English.")
+	}
 }
