@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"time"
 
 	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
@@ -27,12 +26,11 @@ func queueDeletedMessageNotification(b *bot.Bot, recipients []int64, chatTitle s
 	}
 
 	actor := formatEventActor(sender, msg.FromUsername, msg.FromUserID)
-	occurredAt := time.Now()
 	message := fmt.Sprintf(
 		"%s удалил(а) сообщение 🗑️\n<b>Чат:</b> %s\n<code>%s</code>",
 		actor,
 		escapeHTML(chatTitle),
-		occurredAt.Local().Format("02.01.2006 15:04:05"),
+		msg.MessageDate.Local().Format("02.01.2006"),
 	)
 
 	for _, userID := range recipients {
