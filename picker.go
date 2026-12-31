@@ -191,7 +191,12 @@ func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,s
 }
 func handlePagedPickerCallback(ctx context.Context,b *bot.Bot,u *models.Update,store *MessageStore,access *AccessControl){
  if u==nil||u.CallbackQuery==nil{return};q:=u.CallbackQuery;_,_=b.AnswerCallbackQuery(ctx,&bot.AnswerCallbackQueryParams{CallbackQueryID:q.ID});uid:=q.From.ID
- if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return};p:=strings.Split(q.Data,":");if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsPrimaryAdmin(uid)
+ p:=strings.Split(q.Data,":")
+ if len(p)==3 && p[0]=="dialogspy" && p[1]=="language" {
+  setUserCommandLanguage(ctx,b,uid,p[2])
+  return
+ }
+ if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return};if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsPrimaryAdmin(uid)
  switch p[1]{
  case "search":beginPickerSearch(ctx,b,uid,p[2])
  case "reset":pickerMu.Lock();pickerStates[uid]=pickerState{mode:p[2]};pickerMu.Unlock();renderPicker(ctx,b,store,uid,admin,p[2],"",0)
