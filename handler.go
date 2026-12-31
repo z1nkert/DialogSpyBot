@@ -110,10 +110,9 @@ func handleUpdate(
 			}
 		}
 		notification := fmt.Sprintf(
-			"%s изменил(а) сообщение:\n\n<b>Old:</b>\n<blockquote>%s</blockquote>\n\n<b>New:</b>\n<blockquote>%s</blockquote>\n\n@DialogKeeper",
+			"%s изменил(а) сообщение ✏️\n<code>%s</code>\n\n@DialogKeeper",
 			actor,
-			escapeHTML(oldText),
-			escapeHTML(newText),
+			time.Now().Local().Format("15:04"),
 		)
 		stored, storedExists, storedErr := store.Get(ctx, edited.BusinessConnectionID, edited.Chat.ID, edited.ID)
 		if storedErr != nil { log.Printf("failed to load saved edited message: %v", storedErr) }
