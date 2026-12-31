@@ -90,18 +90,6 @@ func handleUpdate(
 			log.Printf("failed to save edited message: %v", err)
 		}
 
-		oldText := "Предыдущая версия не была сохранена"
-		if previousExists {
-			oldText = messageMainContent(previous.Text, previous.Caption)
-			if strings.TrimSpace(oldText) == "" {
-				oldText = "Без текста"
-			}
-		}
-		newText := messageMainContent(edited.Text, edited.Caption)
-		if strings.TrimSpace(newText) == "" {
-			newText = "Без текста"
-		}
-
 		actor := "Администратор"
 		if edited.From != nil {
 			actor = escapeHTML(fullName(edited.From))
