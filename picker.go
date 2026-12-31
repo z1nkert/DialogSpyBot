@@ -205,6 +205,11 @@ func handlePagedPickerCallback(ctx context.Context,b *bot.Bot,u *models.Update,s
   case "deleted": handleHistoryCommand(ctx,b,store,uid,[]string{strconv.FormatInt(id,10),"50","deleted"},admin)
   case "photo","video","voice","file","other": showMediaPicker(ctx,b,store,uid,id,admin,p[2])
   }
+ case "event":
+  if len(p)!=4{return}
+  conversationID,err:=strconv.ParseInt(p[2],10,64);if err!=nil||conversationID<=0{return}
+  eventID,err:=strconv.ParseInt(p[3],10,64);if err!=nil||eventID<=0{return}
+  showConversationEvent(ctx,b,store,uid,conversationID,eventID,admin)
  case "mediaitem":
   if len(p)!=4{return};id,e:=strconv.ParseInt(p[2],10,64);if e!=nil||id<=0{return};mid,e:=strconv.Atoi(p[3]);if e==nil&&mid>0{sendSelectedMedia(ctx,b,store,uid,id,mid,admin)}
  }
