@@ -340,6 +340,22 @@ func showConversationEvent(ctx context.Context,b *bot.Bot,store *MessageStore,ac
  header:=fmt.Sprintf("%s\n👤 %s\n🕒 %s\n<code>ID: %d</code>",escapeHTML(conversationEventLabel(event)),escapeHTML(strings.TrimPrefix(actor,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),event.MessageID)
  content:=strings.TrimSpace(event.Text)
  if content=="" {content=strings.TrimSpace(event.Caption)}
+ if event.EventType=="edited" {
+  revisions,revErr:=store.RevisionsByConversation(ctx,conversationID)
+  if revErr==nil {
+   if items,ok:=revisions[event.MessageID];ok {
+    currentIndex:=-1
+    for i,item:=range items {if item.EventType=="edited" && item.OccurredAt.Equal(event.OccurredAt) {currentIndex=i}}
+    if currentIndex>0 {
+     oldText:=strings.TrimSpace(items[currentIndex-1].Text);if oldText=="" {oldText=strings.TrimSpace(items[currentIndex-1].Caption)};if oldText=="" {oldText="Без текста"}
+     newText:=strings.TrimSpace(items[currentIndex].Text);if newText=="" {newText=strings.TrimSpace(items[currentIndex].Caption)};if newText=="" {newText="Без текста"}
+     header+="\n\n<b>Old:</b>\n<blockquote>"+escapeHTML(oldText)+"</blockquote>\n\n<b>New:</b>\n<blockquote>"+escapeHTML(newText)+"</blockquote>"
+     sendLongNotification(ctx,b,actorUserID,header)
+     return
+    }
+   }
+  }
+ }
  if event.MediaType!="" && (event.MediaFileID!="" || len(event.MediaBytes)>0) {
   media:=StoredMessage{MediaType:event.MediaType,MediaFileID:event.MediaFileID,MediaFilename:event.MediaFilename,MediaMIME:event.MediaMIME,MediaBytes:event.MediaBytes,Caption:event.Caption}
   if err:=sendStoredMedia(ctx,b,actorUserID,media,header);err!=nil {sendNotification(ctx,b,actorUserID,header+"\n⚠️ Не удалось открыть сохранённое медиа: "+escapeHTML(err.Error()))}

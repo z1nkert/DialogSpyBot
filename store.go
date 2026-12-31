@@ -1738,6 +1738,13 @@ func (ms *MessageStore) eventsByConversation(ctx context.Context, conversationID
  return out,rows.Err()
 }
 
+func (ms *MessageStore) LatestEventID(ctx context.Context, businessConnectionID string, chatID int64, messageID int, eventType string) (int64, bool, error) {
+ var id int64
+ err:=ms.db.QueryRow(ctx,`SELECT id FROM message_events WHERE business_connection_id=$1 AND chat_id=$2 AND message_id=$3 AND event_type=$4 ORDER BY id DESC LIMIT 1`,businessConnectionID,chatID,messageID,eventType).Scan(&id)
+ if err!=nil { if errors.Is(err,pgx.ErrNoRows) {return 0,false,nil}; return 0,false,err }
+ return id,true,nil
+}
+
 func (ms *MessageStore) EventByID(ctx context.Context, conversationID, eventID, ownerUserID int64, admin bool) (ConversationEvent, bool, error) {
  query:=`SELECT e.id, e.message_id, e.event_type, e.text, e.caption,
  COALESCE(e.media_type,''), COALESCE(e.media_file_id,''),
