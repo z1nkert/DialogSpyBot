@@ -37,6 +37,8 @@ func handleCommandMessage(
 		text = "/web"
 	case "🏠 Главное меню":
 		text = "/start"
+	case "ℹ️ Что умеет бот?":
+		text = "/about"
 	default:
 		if !strings.HasPrefix(text, "/") {
 			return
@@ -63,6 +65,11 @@ func handleCommandMessage(
 		} else {
 			sendNotification(ctx, b, userID, guestStartText())
 		}
+		return
+	}
+
+	if command == "/about" {
+		sendNotification(ctx, b, userID, dialogKeeperAboutText())
 		return
 	}
 
@@ -563,4 +570,16 @@ func formatTimePtr(t *time.Time) string {
 		return "n/a"
 	}
 	return t.Local().Format("02.01.2006 15:04")
+}
+
+
+func dialogKeeperAboutText() string {
+	return "<b>ℹ️ Что умеет DialogKeeper?</b>\n\n" +
+		"DialogKeeper помогает сохранять важные события в ваших Telegram Business-диалогах.\n\n" +
+		"✏️ <b>Изменение сообщений</b> — бот фиксирует отредактированное сообщение и сохраняет предыдущую и новую версии, чтобы можно было посмотреть, что именно изменилось.\n\n" +
+		"🗑 <b>Удаление сообщений</b> — бот сохраняет содержимое удалённого сообщения и присылает отдельное уведомление. По кнопке «Показать» можно открыть сохранённые данные.\n\n" +
+		"🗂 <b>Архив</b> — позволяет просматривать историю событий, удалённые сообщения и сохранённые вложения по собеседникам.\n\n" +
+		"🌐 <b>Веб-панель</b> — дополнительный интерфейс для работы с архивом.\n\n" +
+		"Бот продолжает работать, даже когда вы оффлайн.\n\n" +
+		"<i>Демонстрационные видео изменения и удаления сообщений будут добавлены отдельно.</i>"
 }
