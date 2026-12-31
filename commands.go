@@ -29,8 +29,6 @@ func handleCommandMessage(
 
 	// Persistent Telegram keyboard shortcuts. Keep slash commands available too.
 	switch strings.TrimSpace(text) {
-	case "💬 Мои диалоги":
-		text = "/chats"
 	case "📊 Статистика":
 		text = "/stats"
 	case "📁 Медиафайлы":
