@@ -20,18 +20,19 @@ const (
 )
 
 func sendNotification(ctx context.Context, b *bot.Bot, userID int64, text string) {
+	text = translateBotText(userID, text)
 	_, err := b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID:    userID,
 		Text:      text,
 		ParseMode: models.ParseModeHTML,
 		ReplyMarkup: &models.ReplyKeyboardMarkup{
 			Keyboard: [][]models.KeyboardButton{
-				{{Text: "🌐 Веб-панель"}},
-				{{Text: "ℹ️ Что умеет бот?"}},
+				{{Text: translateBotText(userID, "🌐 Веб-панель")}},
+				{{Text: translateBotText(userID, "ℹ️ Что умеет бот?")}},
 			},
 			ResizeKeyboard: true,
 			IsPersistent:   true,
-			InputFieldPlaceholder: "Выберите раздел DialogSpy…",
+			InputFieldPlaceholder: translateBotText(userID, "Выберите раздел DialogSpy…"),
 		},
 	})
 	if err != nil {
