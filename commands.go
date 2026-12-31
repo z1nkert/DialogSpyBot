@@ -274,39 +274,49 @@ func handleHistoryCommand(
  if err!=nil||conversationID<=0 { sendNotification(ctx,b,actorUserID,"Не удалось определить собеседника."); return }
  limit:=50
  if len(args)>1 { if parsed,e:=strconv.Atoi(args[1]);e==nil&&parsed>0 {limit=parsed} }
+ deletedOnly := len(args) > 2 && args[2] == "deleted"
  var conversation ConversationSummary
  var found bool
  if isAdmin { conversation,found,err=store.ConversationByID(ctx,conversationID) } else { conversation,found,err=store.ConversationByIDForOwner(ctx,conversationID,actorUserID) }
  if err!=nil {sendNotification(ctx,b,actorUserID,"Не удалось открыть события диалога.");return}
  if !found {sendNotification(ctx,b,actorUserID,"Диалог не найден.");return}
  var events []ConversationEvent
- if isAdmin {events,err=store.EventsByConversation(ctx,conversationID,limit)} else {events,err=store.EventsByConversationForOwner(ctx,conversationID,actorUserID,limit)}
- if err!=nil {sendNotification(ctx,b,actorUserID,"Не удалось загрузить события.");return}
- deletedOnly := len(args) > 2 && args[2] == "deleted"
  if deletedOnly {
-  filtered := make([]ConversationEvent, 0, len(events))
-  for _, event := range events { if event.EventType == "deleted" { filtered = append(filtered, event) } }
-  events = filtered
+  if isAdmin { events,err=store.DeletedEventsByConversation(ctx,conversationID,limit) } else { events,err=store.DeletedEventsByConversationForOwner(ctx,conversationID,actorUserID,limit) }
+ } else {
+  if isAdmin {events,err=store.EventsByConversation(ctx,conversationID,limit)} else {events,err=store.EventsByConversationForOwner(ctx,conversationID,actorUserID,limit)}
  }
+ if err!=nil {sendNotification(ctx,b,actorUserID,"Не удалось загрузить события.");return}
  if len(events)==0 {
-  label := "удалённых или изменённых сообщений"
+  label := "событий"
   if deletedOnly { label = "удалённых сообщений" }
   sendNotification(ctx,b,actorUserID,fmt.Sprintf("В диалоге «%s» пока нет %s.",escapeHTML(conversation.ChatTitle),label));return
  }
- heading := "Сохранённые удаления и изменения"
+ heading := "Полная история событий"
  if deletedOnly { heading = "Удалённые сообщения и медиа" }
- sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\n<i>%s · %d событий</i>",escapeHTML(conversation.ChatTitle),heading,len(events)))
+ sendNotification(ctx,b,actorUserID,fmt.Sprintf("🗂 <b>%s</b>\n<i>%s · показано %d событий</i>",escapeHTML(conversation.ChatTitle),heading,len(events)))
  for _,event:=range events {
-  label:="✏️ <b>Изменено сообщение</b>"
-  if event.EventType=="deleted" {
-   switch event.MediaType {
-   case "photo": label="🗑️ <b>Удалено фото</b>"
-   case "video": label="🗑️ <b>Удалено видео</b>"
-   case "file": label="🗑️ <b>Удалён файл</b>"
-   default: label="🗑️ <b>Удалено сообщение</b>"
+  label := "💬 <b>Новое сообщение</b>"
+  switch event.EventType {
+  case "edited":
+   label = "✏️ <b>Изменено сообщение</b>"
+  case "deleted":
+   label = "🗑️ <b>Удалено сообщение</b>"
+  case "reply_backup":
+   label = "💾 <b>Медиа сохранено по ответу</b>"
+  }
+  if event.MediaType!="" {
+   mediaLabel:=mediaTypeLabel(event.MediaType)
+   switch event.EventType {
+   case "created": label=fmt.Sprintf("📎 <b>Новое сообщение · %s</b>",escapeHTML(mediaLabel))
+   case "edited": label=fmt.Sprintf("✏️ <b>Изменено · %s</b>",escapeHTML(mediaLabel))
+   case "deleted": label=fmt.Sprintf("🗑️ <b>Удалено · %s</b>",escapeHTML(mediaLabel))
+   case "reply_backup": label=fmt.Sprintf("💾 <b>Сохранено · %s</b>",escapeHTML(mediaLabel))
    }
-  } else if event.MediaType=="photo" { label="✏️ <b>Изменено фото</b>" } else if event.MediaType=="video" { label="✏️ <b>Изменено видео</b>" }
-  header:=fmt.Sprintf("%s\n👤 %s\n🕒 %s\n<code>ID: %d</code>",label,escapeHTML(strings.TrimPrefix(event.ActorName,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),event.MessageID)
+  }
+  actor:=strings.TrimSpace(event.ActorName)
+  if actor=="" {actor="Неизвестный собеседник"}
+  header:=fmt.Sprintf("%s\n👤 %s\n🕒 %s\n<code>ID: %d</code>",label,escapeHTML(strings.TrimPrefix(actor,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),event.MessageID)
   content:=strings.TrimSpace(event.Text)
   if content=="" {content=strings.TrimSpace(event.Caption)}
   if event.MediaType!="" && (event.MediaFileID!="" || len(event.MediaBytes)>0) {
