@@ -214,6 +214,7 @@ func (ms *MessageStore) initSchema(ctx context.Context) error {
 			last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`,
 		`ALTER TABLE bot_subscribers ADD COLUMN IF NOT EXISTS delivery_chat_id BIGINT`,
+		`ALTER TABLE bot_subscribers ADD COLUMN IF NOT EXISTS language_code TEXT NOT NULL DEFAULT 'ru'`,
 		`UPDATE bot_subscribers
 		SET delivery_chat_id = user_id
 		WHERE delivery_chat_id IS NULL OR delivery_chat_id = 0`,
