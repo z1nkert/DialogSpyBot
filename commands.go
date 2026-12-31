@@ -335,7 +335,7 @@ func showConversationEvent(ctx context.Context,b *bot.Bot,store *MessageStore,ac
  if err!=nil || !found {sendNotification(ctx,b,actorUserID,"Событие не найдено или у вас нет доступа.");return}
  actor:=strings.TrimSpace(event.ActorName)
  if actor=="" {actor="Неизвестный собеседник"}
- header:=fmt.Sprintf("%s\n👤 %s\n🕒 %s\n<code>ID: %d</code>",escapeHTML(conversationEventLabel(event)),escapeHTML(strings.TrimPrefix(actor,"@")),event.OccurredAt.Local().Format("02.01.2006 · 15:04"),event.MessageID)
+  header:=fmt.Sprintf("%s\n👤 %s\n<code>ID: %d</code>",escapeHTML(conversationEventLabel(event)),escapeHTML(strings.TrimPrefix(actor,"@")),event.MessageID)
  content:=strings.TrimSpace(event.Text)
  if content=="" {content=strings.TrimSpace(event.Caption)}
  if event.EventType=="edited" {
