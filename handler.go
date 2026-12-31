@@ -115,7 +115,14 @@ func handleUpdate(
 			escapeHTML(oldText),
 			escapeHTML(newText),
 		)
-		notifyRecipientsByConnection(ctx, b, store, edited.BusinessConnectionID, notification)
+		stored, storedExists, storedErr := store.Get(ctx, edited.BusinessConnectionID, edited.Chat.ID, edited.ID)
+		if storedErr != nil { log.Printf("failed to load saved edited message: %v", storedErr) }
+		eventID, eventExists, eventErr := store.LatestEventID(ctx, edited.BusinessConnectionID, edited.Chat.ID, edited.ID, "edited")
+		if eventErr != nil { log.Printf("failed to find edited event: %v", eventErr) }
+		hasSavedContent := previousExists && storedExists && eventExists &&
+			(strings.TrimSpace(previous.Text) != "" || strings.TrimSpace(previous.Caption) != "" || previous.MediaType != "") &&
+			(strings.TrimSpace(stored.Text) != "" || strings.TrimSpace(stored.Caption) != "" || stored.MediaType != "")
+		notifySavedEvent(ctx, b, recipientIDsByConnection(ctx, store, edited.BusinessConnectionID), notification, stored.ConversationID, eventID, hasSavedContent)
 		return
 	}
 
@@ -135,7 +142,10 @@ func handleUpdate(
 			if !exists {
 				continue
 			}
-			queueDeletedMessageNotification(b, recipientIDs, getChatTitle(deleted.Chat), original)
+			eventID, eventExists, eventErr := store.LatestEventID(ctx, bizConnID, chatID, messageID, "deleted")
+			if eventErr != nil { log.Printf("failed to find deleted event: %v", eventErr) }
+			if !eventExists { eventID = 0 }
+			queueDeletedMessageNotification(b, recipientIDs, getChatTitle(deleted.Chat), original, eventID)
 		}
 	}
 }
