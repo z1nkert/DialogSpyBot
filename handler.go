@@ -90,18 +90,6 @@ func handleUpdate(
 			log.Printf("failed to save edited message: %v", err)
 		}
 
-		oldText := "Предыдущая версия не была сохранена"
-		if previousExists {
-			oldText = messageMainContent(previous.Text, previous.Caption)
-			if strings.TrimSpace(oldText) == "" {
-				oldText = "Без текста"
-			}
-		}
-		newText := messageMainContent(edited.Text, edited.Caption)
-		if strings.TrimSpace(newText) == "" {
-			newText = "Без текста"
-		}
-
 		actor := "Администратор"
 		if edited.From != nil {
 			actor = escapeHTML(fullName(edited.From))
@@ -110,10 +98,9 @@ func handleUpdate(
 			}
 		}
 		notification := fmt.Sprintf(
-			"%s изменил(а) сообщение:\n\n<b>Old:</b>\n<blockquote>%s</blockquote>\n\n<b>New:</b>\n<blockquote>%s</blockquote>\n\n@DialogKeeper",
+			"%s изменил(а) сообщение ✏️\n<code>%s</code>\n\n@DialogKeeper",
 			actor,
-			escapeHTML(oldText),
-			escapeHTML(newText),
+			time.Now().Local().Format("15:04"),
 		)
 		stored, storedExists, storedErr := store.Get(ctx, edited.BusinessConnectionID, edited.Chat.ID, edited.ID)
 		if storedErr != nil { log.Printf("failed to load saved edited message: %v", storedErr) }
