@@ -122,8 +122,8 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 
 	rows := make([][]models.InlineKeyboardButton, 0, pageSize+4)
 	if mode == "history" && query == "" {
-		weekLabel := "🗓️ Неделя"
-		allLabel := "📂 Все"
+		weekLabel := fmt.Sprintf("🗓️ Неделя · %d", len(recent))
+		allLabel := fmt.Sprintf("📂 Все · %d", len(list))
 		if scope == "week" { weekLabel = "✓ " + weekLabel } else { allLabel = "✓ " + allLabel }
 		rows = append(rows, []models.InlineKeyboardButton{
 			{Text: translateBotText(userID, weekLabel), CallbackData: "dialogspy:scope:history:week"},
@@ -180,8 +180,10 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 		displayTitle += "\n" + sectionTitle
 	}
 	lastDisplayed := first + len(pageItems)
+	totalItems := len(list)
+	if query == "" && mode == "history" && scope == "week" { totalItems = len(recent) }
 	messageText := translateBotText(userID, fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",
-		displayTitle, first+1, lastDisplayed, len(list), page+1, totalPages))
+		displayTitle, first+1, lastDisplayed, totalItems, page+1, totalPages))
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: userID,
 		Text: messageText,
