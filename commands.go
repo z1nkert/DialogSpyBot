@@ -60,11 +60,7 @@ func handleCommandMessage(
 	args := parts[1:]
 
 	if command == "/start" {
-		startText := dialogKeeperAboutText()
-		if isAdmin {
-			startText += "\n\n" + adminStartText()
-		}
-		sendNotification(ctx, b, userID, startText)
+		sendNotification(ctx, b, userID, dialogKeeperAboutText())
 		return
 	}
 
