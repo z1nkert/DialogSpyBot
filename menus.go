@@ -13,7 +13,7 @@ func showConversationPicker(ctx context.Context, b *bot.Bot, store *MessageStore
 	pickerMu.Lock()
 	pickerStates[actorUserID] = pickerState{mode: mode}
 	pickerMu.Unlock()
-	renderPicker(ctx, b, store, actorUserID, isAdmin, mode, "", 0)
+	renderPicker(ctx, b, store, actorUserID, isAdmin, mode, "", "week", 0)
 }
 
 func handleConversationPickerCallback(ctx context.Context, b *bot.Bot, update *models.Update, store *MessageStore, access *AccessControl) {

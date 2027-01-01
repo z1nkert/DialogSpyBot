@@ -51,6 +51,8 @@ func translateBotText(userID int64, value string) string {
 		{"Не удалось открыть карточку собеседника.", "Couldn't open the conversation card."},
 		{"Не удалось загрузить медиа:", "Couldn't load media:"},
 		{"Показаны ", "Showing "}, {" из ", " of "}, {" собеседников", " conversations"},
+		{"🗓️ Неделя", "🗓️ This week"}, {"📂 Все", "📂 All"},
+		{"🗓️ Активные на этой неделе", "🗓️ Active this week"}, {"📂 Более ранние чаты", "📂 Older conversations"},
 		{"Страница ", "Page "}, {"Выбери собеседника в разделе «Мои диалоги».", "Choose a conversation from the conversations section."},
 		{"Не удалось определить собеседника.", "Couldn't identify the conversation."},
 		{"Не удалось открыть события диалога.", "Couldn't open conversation events."},
