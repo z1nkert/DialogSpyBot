@@ -27,7 +27,6 @@ func sendNotification(ctx context.Context, b *bot.Bot, userID int64, text string
 		ParseMode: models.ParseModeHTML,
 		ReplyMarkup: &models.ReplyKeyboardMarkup{
 			Keyboard: [][]models.KeyboardButton{
-				{{Text: translateBotText(userID, "🌐 Веб-панель")}},
 				{{Text: translateBotText(userID, "ℹ️ Что умеет бот?")}},
 			},
 			ResizeKeyboard: true,
