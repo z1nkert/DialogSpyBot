@@ -71,6 +71,7 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 	olderPages := (len(older) + pageSize - 1) / pageSize
 	totalPages := recentPages
 	if scope == "all" { totalPages += olderPages }
+	if totalPages == 0 && mode == "history" && scope == "week" { totalPages = 1 }
 	if totalPages == 0 {
 		_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 			ChatID: userID,
@@ -182,8 +183,13 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 	lastDisplayed := first + len(pageItems)
 	totalItems := len(list)
 	if query == "" && mode == "history" && scope == "week" { totalItems = len(recent) }
-	messageText := translateBotText(userID, fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",
-		displayTitle, first+1, lastDisplayed, totalItems, page+1, totalPages))
+	var messageText string
+	if totalItems == 0 {
+		messageText = translateBotText(userID, displayTitle+"\n\nНа этой неделе пока нет активных диалогов.")
+	} else {
+		messageText = translateBotText(userID, fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",
+			displayTitle, first+1, lastDisplayed, totalItems, page+1, totalPages))
+	}
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: userID,
 		Text: messageText,
