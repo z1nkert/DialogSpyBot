@@ -23,9 +23,9 @@ func queueDeletedMessageNotification(b *bot.Bot, recipients []int64, chatTitle s
 	)
 
 	for _, userID := range recipients {
-		params := &bot.SendMessageParams{ChatID:userID, Text:message, ParseMode:models.ParseModeHTML}
+		params := &bot.SendMessageParams{ChatID:userID, Text:translateBotText(userID, message), ParseMode:models.ParseModeHTML}
 		if eventID > 0 && (strings.TrimSpace(msg.Text) != "" || strings.TrimSpace(msg.Caption) != "" || (msg.MediaType != "" && (len(msg.MediaBytes)>0 || msg.MediaFileID != ""))) {
-			params.ReplyMarkup = &models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:"Показать →",CallbackData:fmt.Sprintf("dialogspy:event:%d:%d",msg.ConversationID,eventID)}}}}
+			params.ReplyMarkup = &models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:translateBotText(userID, "Показать →"),CallbackData:fmt.Sprintf("dialogspy:event:%d:%d",msg.ConversationID,eventID)}}}}
 		}
 		if _,err:=b.SendMessage(context.Background(),params);err!=nil {log.Printf("send deletion notification failed: %v",err)}
 	}

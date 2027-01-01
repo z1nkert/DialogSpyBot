@@ -633,16 +633,21 @@ func languageBotCommands(language string) []models.BotCommand {
 func showLanguagePicker(ctx context.Context, b *bot.Bot, userID int64) {
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: userID,
-		Text: "Выберите язык меню команд:",
+		Text: translateBotText(userID, "Выберите язык меню команд:"),
 		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{
-			{{Text: "🇷🇺 Русский", CallbackData: "dialogspy:language:ru"}},
-			{{Text: "🇬🇧 English", CallbackData: "dialogspy:language:en"}},
+			{{Text: translateBotText(userID, "🇷🇺 Русский"), CallbackData: "dialogspy:language:ru"}},
+			{{Text: translateBotText(userID, "🇬🇧 English"), CallbackData: "dialogspy:language:en"}},
 		}},
 	})
 }
 
-func setUserCommandLanguage(ctx context.Context, b *bot.Bot, userID int64, language string) {
+func setUserCommandLanguage(ctx context.Context, b *bot.Bot, store *MessageStore, userID int64, language string) {
 	if language != "ru" && language != "en" {
+		return
+	}
+	if err := persistUserLanguage(ctx, store, userID, language); err != nil {
+		log.Printf("failed to persist language for user %d: %v", userID, err)
+		sendNotification(ctx, b, userID, "Не удалось изменить язык меню команд.")
 		return
 	}
 	_, err := b.SetMyCommands(ctx, &bot.SetMyCommandsParams{

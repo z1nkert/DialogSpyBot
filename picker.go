@@ -139,13 +139,13 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 	nav := []models.InlineKeyboardButton{}
 	if page > 0 {
 		nav = append(nav, models.InlineKeyboardButton{
-			Text: "⬅️ Назад",
+			Text: translateBotText(userID, "⬅️ Назад"),
 			CallbackData: fmt.Sprintf("dialogspy:page:%s:%d", mode, page-1),
 		})
 	}
 	if page < totalPages-1 {
 		nav = append(nav, models.InlineKeyboardButton{
-			Text: "➡️ Далее",
+			Text: translateBotText(userID, "➡️ Далее"),
 			CallbackData: fmt.Sprintf("dialogspy:page:%s:%d", mode, page+1),
 		})
 	}
@@ -153,12 +153,12 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 		rows = append(rows, nav)
 	}
 	rows = append(rows, []models.InlineKeyboardButton{{
-		Text: "🔎 Поиск по username / имени",
+		Text: translateBotText(userID, "🔎 Поиск по username / имени"),
 		CallbackData: "dialogspy:search:" + mode,
 	}})
 	if query != "" {
 		rows = append(rows, []models.InlineKeyboardButton{{
-			Text: "↩️ Сбросить поиск",
+			Text: translateBotText(userID, "↩️ Сбросить поиск"),
 			CallbackData: "dialogspy:reset:" + mode,
 		}})
 	}
@@ -168,15 +168,15 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 		displayTitle += "\n" + sectionTitle
 	}
 	lastDisplayed := first + len(pageItems)
-	messageText := fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",
-		displayTitle, first+1, lastDisplayed, len(list), page+1, totalPages)
+	messageText := translateBotText(userID, fmt.Sprintf("%s\n\nПоказаны %d–%d из %d собеседников\nСтраница %d из %d",
+		displayTitle, first+1, lastDisplayed, len(list), page+1, totalPages))
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: userID,
 		Text: messageText,
 		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: rows},
 	})
 }
-func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:"Отправь username (можно без @) или часть имени. Для отмены отправь /cancel."})}
+func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:translateBotText(userID, "Отправь username (можно без @) или часть имени. Для отмены отправь /cancel.")})}
 func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,store *MessageStore,access *AccessControl)bool{
  if msg==nil||msg.From==nil||msg.Text==""{return false};uid:=msg.From.ID;incoming:=strings.TrimSpace(msg.Text)
  // Persistent keyboard shortcuts and slash commands must never be swallowed as search terms.
@@ -193,7 +193,7 @@ func handlePagedPickerCallback(ctx context.Context,b *bot.Bot,u *models.Update,s
  if u==nil||u.CallbackQuery==nil{return};q:=u.CallbackQuery;_,_=b.AnswerCallbackQuery(ctx,&bot.AnswerCallbackQueryParams{CallbackQueryID:q.ID});uid:=q.From.ID
  p:=strings.Split(q.Data,":")
  if len(p)==3 && p[0]=="dialogspy" && p[1]=="language" {
-  setUserCommandLanguage(ctx,b,uid,p[2])
+  setUserCommandLanguage(ctx,b,store,uid,p[2])
   return
  }
  if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return};if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsPrimaryAdmin(uid)

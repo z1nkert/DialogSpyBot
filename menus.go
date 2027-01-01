@@ -32,12 +32,12 @@ func showConversationActions(ctx context.Context, b *bot.Bot, store *MessageStor
 	if conversation.ChatUsername != "" { username = " · @" + strings.TrimPrefix(conversation.ChatUsername, "@") }
 	last := "нет данных"
 	if conversation.LastMessageAt != nil { last = conversation.LastMessageAt.Local().Format("02.01.2006 15:04") }
-	text := fmt.Sprintf("<b>%s</b>%s\n💬 Сообщений: <b>%d</b> · 📎 Медиа: <b>%d</b>\n🕒 Последняя активность: <code>%s</code>\n\nВыберите раздел:", escapeHTML(name), escapeHTML(username), conversation.MessageCount, conversation.MediaCount, last)
+	text := translateBotText(actorUserID, fmt.Sprintf("<b>%s</b>%s\n💬 Сообщений: <b>%d</b> · 📎 Медиа: <b>%d</b>\n🕒 Последняя активность: <code>%s</code>\n\nВыберите раздел:", escapeHTML(name), escapeHTML(username), conversation.MessageCount, conversation.MediaCount, last))
 	rows := [][]models.InlineKeyboardButton{
-		{{Text:"💬 История", CallbackData:fmt.Sprintf("dialogspy:action:history:%d",conversationID)}, {Text:"🗑 Удалённые", CallbackData:fmt.Sprintf("dialogspy:action:deleted:%d",conversationID)}},
-		{{Text:"🖼 Фото", CallbackData:fmt.Sprintf("dialogspy:action:photo:%d",conversationID)}, {Text:"🎬 Видео", CallbackData:fmt.Sprintf("dialogspy:action:video:%d",conversationID)}},
-		{{Text:"🎙 Голосовые", CallbackData:fmt.Sprintf("dialogspy:action:voice:%d",conversationID)}, {Text:"📄 Файлы", CallbackData:fmt.Sprintf("dialogspy:action:file:%d",conversationID)}},
-		{{Text:"🎵 Другое медиа", CallbackData:fmt.Sprintf("dialogspy:action:other:%d",conversationID)}},
+		{{Text:translateBotText(actorUserID, "💬 История"), CallbackData:fmt.Sprintf("dialogspy:action:history:%d",conversationID)}, {Text:translateBotText(actorUserID, "🗑 Удалённые"), CallbackData:fmt.Sprintf("dialogspy:action:deleted:%d",conversationID)}},
+		{{Text:translateBotText(actorUserID, "🖼 Фото"), CallbackData:fmt.Sprintf("dialogspy:action:photo:%d",conversationID)}, {Text:translateBotText(actorUserID, "🎬 Видео"), CallbackData:fmt.Sprintf("dialogspy:action:video:%d",conversationID)}},
+		{{Text:translateBotText(actorUserID, "🎙 Голосовые"), CallbackData:fmt.Sprintf("dialogspy:action:voice:%d",conversationID)}, {Text:translateBotText(actorUserID, "📄 Файлы"), CallbackData:fmt.Sprintf("dialogspy:action:file:%d",conversationID)}},
+		{{Text:translateBotText(actorUserID, "🎵 Другое медиа"), CallbackData:fmt.Sprintf("dialogspy:action:other:%d",conversationID)}},
 	}
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{ChatID:actorUserID, Text:text, ParseMode:models.ParseModeHTML, ReplyMarkup:&models.InlineKeyboardMarkup{InlineKeyboard:rows}})
 }
@@ -97,7 +97,7 @@ func showMediaPicker(ctx context.Context, b *bot.Bot, store *MessageStore, actor
 	}
 	_, _ = b.SendMessage(ctx, &bot.SendMessageParams{
 		ChatID: actorUserID,
-		Text: fmt.Sprintf("Медиа · %s\nДиалог: «%s»\nВыберите файл:", categoryLabel(category), escapeHTML(conversation.ChatTitle)),
+		Text: translateBotText(actorUserID, fmt.Sprintf("Медиа · %s\nДиалог: «%s»\nВыберите файл:", categoryLabel(category), escapeHTML(conversation.ChatTitle))),
 		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: rows},
 	})
 }
