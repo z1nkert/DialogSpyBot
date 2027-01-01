@@ -100,7 +100,7 @@ func translateBotText(userID int64, value string) string {
 		{"приветствие и статус доступа", "welcome message and access status"}, {"общая статистика БД", "overall database statistics"},
 		{"ссылка на веб-интерфейс", "web interface link"}, {"список диалогов", "conversation list"},
 		{"история сообщений", "message history"}, {"последние фото/видео/файлы", "recent photos/videos/files"},
-		{"Вы", "You"}, {"Собеседник", "Conversation"},
+		{"Собеседник", "Conversation"},
 		{"Выберите файл:", "Choose a file:"}, {"нет данных", "no data"},
 		{"Чат:", "Chat:"}, {"Удалено сообщение", "Message deleted"},
 		{"Изменено сообщение", "Message edited"},
