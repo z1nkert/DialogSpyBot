@@ -51,12 +51,19 @@ func handleCommandMessage(
 	}
 
 	userID := msg.From.ID
+	command := normalizeCommand(parts[0])
+	if !access.IsAllowed(userID) {
+		if command == "/start" {
+			sendNotification(ctx, b, userID, guestStartText())
+		}
+		return
+	}
+
 	isAdmin := access.IsAdmin(userID)
 	canViewAll := access.IsPrimaryAdmin(userID)
 	if err := store.UpsertSubscriber(ctx, userID, msg.From.Username, fullName(msg.From), isAdmin, userID); err != nil {
 		log.Printf("failed to upsert subscriber %d: %v", userID, err)
 	}
-	command := normalizeCommand(parts[0])
 	args := parts[1:]
 
 	if command == "/start" {
@@ -488,17 +495,10 @@ func guestStartText() string {
 	return strings.TrimSpace(fmt.Sprintf(
 		`%s <b>Добро пожаловать в DialogKeeper!</b>
 
-Сохраняйте историю бизнес-диалогов и медиа, а также узнавайте об изменениях и удалениях сообщений.
+Спасибо за интерес к нашему боту.
 
-%s Подключите Telegram Business — и бот будет отслеживать события, даже когда вы оффлайн.
-
-Ниже — две короткие демонстрации:
-✏️ Изменение сообщения
-🗑 Удаление сообщения
-
-Команды и возможности доступны в /help.`,
+Хорошего дня!`,
 		botStyle.Hello,
-		botStyle.Lock,
 	))
 }
 
