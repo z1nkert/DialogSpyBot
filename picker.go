@@ -176,7 +176,7 @@ func renderPicker(ctx context.Context, b *bot.Bot, store *MessageStore, userID i
 		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: rows},
 	})
 }
-func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:"Отправь username (можно без @) или часть имени. Для отмены отправь /cancel."})}
+func beginPickerSearch(ctx context.Context,b *bot.Bot,userID int64,mode string){pickerMu.Lock();pickerStates[userID]=pickerState{mode:mode};pickerMu.Unlock();_,_=b.SendMessage(ctx,&bot.SendMessageParams{ChatID:userID,Text:translateBotText(userID, "Отправь username (можно без @) или часть имени. Для отмены отправь /cancel.")})}
 func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,store *MessageStore,access *AccessControl)bool{
  if msg==nil||msg.From==nil||msg.Text==""{return false};uid:=msg.From.ID;incoming:=strings.TrimSpace(msg.Text)
  // Persistent keyboard shortcuts and slash commands must never be swallowed as search terms.
