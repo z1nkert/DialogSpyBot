@@ -205,18 +205,19 @@ func handlePickerSearchText(ctx context.Context,b *bot.Bot,msg *models.Message,s
   return false
  }
  pickerMu.Lock();st,ok:=pickerStates[uid];if ok{delete(pickerStates,uid)};pickerMu.Unlock();if !ok{return false}
- if incoming=="/cancel"{sendNotification(ctx,b,uid,"Поиск отменён.");return true};if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return true}
+ if !access.IsAllowed(uid) { return true };if incoming=="/cancel"{sendNotification(ctx,b,uid,"Поиск отменён.");return true}
  pickerMu.Lock();pickerStates[uid]=pickerState{mode:st.mode,query:strings.TrimPrefix(strings.TrimSpace(msg.Text),"@")};pickerMu.Unlock()
  renderPicker(ctx,b,store,uid,access.IsPrimaryAdmin(uid),st.mode,msg.Text,"all",0);return true
 }
 func handlePagedPickerCallback(ctx context.Context,b *bot.Bot,u *models.Update,store *MessageStore,access *AccessControl){
  if u==nil||u.CallbackQuery==nil{return};q:=u.CallbackQuery;_,_=b.AnswerCallbackQuery(ctx,&bot.AnswerCallbackQueryParams{CallbackQueryID:q.ID});uid:=q.From.ID
+ if !access.IsAllowed(uid) { return }
  p:=strings.Split(q.Data,":")
  if len(p)==3 && p[0]=="dialogspy" && p[1]=="language" {
   setUserCommandLanguage(ctx,b,store,uid,p[2])
   return
  }
- if !access.IsAllowed(uid){sendNotification(ctx,b,uid,guestRestrictedText());return};if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsPrimaryAdmin(uid)
+ if len(p)<3||p[0]!="dialogspy"{return};admin:=access.IsPrimaryAdmin(uid)
  switch p[1]{
  case "search":beginPickerSearch(ctx,b,uid,p[2])
  case "reset":pickerMu.Lock();pickerStates[uid]=pickerState{mode:p[2],scope:"week"};pickerMu.Unlock();renderPicker(ctx,b,store,uid,admin,p[2],"","week",0)
