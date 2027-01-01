@@ -49,6 +49,7 @@ func translateBotText(userID int64, value string) string {
 		{"Этот файл больше недоступен в архиве.", "This file is no longer available in the archive."},
 		{"Показать →", "Show →"},
 		{"📷 Сохранено новое фото", "📷 New photo saved"},
+		{"Чат:", "Chat:"},
 		{"🎬 Сохранено новое видео", "🎬 New video saved"},
 		{"Не удалось открыть карточку собеседника.", "Couldn't open the conversation card."},
 		{"Не удалось загрузить медиа:", "Couldn't load media:"},
