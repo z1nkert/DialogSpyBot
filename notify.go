@@ -25,14 +25,7 @@ func sendNotification(ctx context.Context, b *bot.Bot, userID int64, text string
 		ChatID:    userID,
 		Text:      text,
 		ParseMode: models.ParseModeHTML,
-		ReplyMarkup: &models.ReplyKeyboardMarkup{
-			Keyboard: [][]models.KeyboardButton{
-				{{Text: translateBotText(userID, "ℹ️ Что умеет бот?")}},
-			},
-			ResizeKeyboard: true,
-			IsPersistent:   true,
-			InputFieldPlaceholder: translateBotText(userID, "Выберите раздел DialogSpy…"),
-		},
+
 	})
 	if err != nil {
 		log.Printf("failed to send message to chat %d: %v", userID, err)
