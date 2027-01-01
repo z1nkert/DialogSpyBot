@@ -81,9 +81,9 @@ func handleUpdate(
 					if eventErr != nil {
 						log.Printf("failed to find incoming media event: %v", eventErr)
 					} else if eventFound && (len(stored.MediaBytes) > 0 || stored.MediaFileID != "") {
-						notice := "📷 Сохранено новое фото\\n<b>Чат:</b> " + escapeHTML(stored.ChatTitle)
+						notice := "📷 Сохранено новое фото\n<b>Чат:</b> " + escapeHTML(stored.ChatTitle)
 						if mediaType == "video" {
-							notice = "🎬 Сохранено новое видео\\n<b>Чат:</b> " + escapeHTML(stored.ChatTitle)
+							notice = "🎬 Сохранено новое видео\n<b>Чат:</b> " + escapeHTML(stored.ChatTitle)
 						}
 						notifySavedEvent(ctx, b, recipientIDsByConnection(ctx, store, msg.BusinessConnectionID), notice, stored.ConversationID, eventID, true)
 					}
