@@ -25,6 +25,7 @@ func sendNotification(ctx context.Context, b *bot.Bot, userID int64, text string
 		ChatID:    userID,
 		Text:      text,
 		ParseMode: models.ParseModeHTML,
+		ReplyMarkup: &models.ReplyKeyboardRemove{RemoveKeyboard: true},
 
 	})
 	if err != nil {
