@@ -34,6 +34,9 @@ func handleUpdate(
 
 	if update.BusinessConnection != nil {
 		bc := update.BusinessConnection
+		if !access.IsAllowed(bc.User.ID) {
+			return
+		}
 		connectedAt := time.Now().UTC()
 		if bc.Date > 0 {
 			connectedAt = time.Unix(bc.Date, 0).UTC()
@@ -66,6 +69,9 @@ func handleUpdate(
 	}
 
 	if update.BusinessMessage != nil {
+		if !isAllowedBusinessConnection(ctx, store, access, update.BusinessMessage.BusinessConnectionID) {
+			return
+		}
 		msg := update.BusinessMessage
 
 		if err := saveMessageSnapshot(ctx, b, store, msg, "created", mediaMaxBytes); err != nil {
@@ -98,6 +104,9 @@ func handleUpdate(
 	}
 
 	if update.EditedBusinessMessage != nil {
+		if !isAllowedBusinessConnection(ctx, store, access, update.EditedBusinessMessage.BusinessConnectionID) {
+			return
+		}
 		edited := update.EditedBusinessMessage
 
 		// Read the previous snapshot before SaveMessage replaces it with the edited version.
@@ -132,6 +141,9 @@ func handleUpdate(
 	}
 
 	if update.DeletedBusinessMessages != nil {
+		if !isAllowedBusinessConnection(ctx, store, access, update.DeletedBusinessMessages.BusinessConnectionID) {
+			return
+		}
 		deleted := update.DeletedBusinessMessages
 		bizConnID := deleted.BusinessConnectionID
 		chatID := deleted.Chat.ID
@@ -540,4 +552,13 @@ func fullName(user *models.User) string {
 		return "@" + user.Username
 	}
 	return fmt.Sprintf("User %d", user.ID)
+}
+
+func isAllowedBusinessConnection(ctx context.Context, store *MessageStore, access *AccessControl, connectionID string) bool {
+	ownerID, found, err := store.BusinessOwnerID(ctx, connectionID)
+	if err != nil {
+		log.Printf("failed to check business connection owner: %v", err)
+		return false
+	}
+	return found && access.IsAllowed(ownerID)
 }
