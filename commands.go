@@ -636,7 +636,7 @@ func showLanguagePicker(ctx context.Context, b *bot.Bot, userID int64) {
 		Text: translateBotText(userID, "Выберите язык меню команд:"),
 		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{
 			{{Text: translateBotText(userID, "🇷🇺 Русский"), CallbackData: "dialogspy:language:ru"}},
-			{{Text: "🇬🇧 English", CallbackData: "dialogspy:language:en"}},
+			{{Text: translateBotText(userID, "🇬🇧 English"), CallbackData: "dialogspy:language:en"}},
 		}},
 	})
 }
