@@ -34,9 +34,9 @@ func queueDeletedMessageNotification(b *bot.Bot, recipients []int64, chatTitle s
 
 func notifySavedEvent(ctx context.Context,b *bot.Bot,recipients []int64,message string,conversationID,eventID int64,hasSavedContent bool) {
  for _,userID:=range recipients {
-  params:=&bot.SendMessageParams{ChatID:userID,Text:message,ParseMode:models.ParseModeHTML}
+  params:=&bot.SendMessageParams{ChatID:userID,Text:translateBotText(userID,message),ParseMode:models.ParseModeHTML}
   if hasSavedContent && conversationID>0 && eventID>0 {
-   params.ReplyMarkup=&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:"Показать →",CallbackData:fmt.Sprintf("dialogspy:event:%d:%d",conversationID,eventID)}}}}
+   params.ReplyMarkup=&models.InlineKeyboardMarkup{InlineKeyboard:[][]models.InlineKeyboardButton{{{Text:translateBotText(userID, "Показать →"),CallbackData:fmt.Sprintf("dialogspy:event:%d:%d",conversationID,eventID)}}}}
   }
   if _,err:=b.SendMessage(ctx,params);err!=nil {log.Printf("send event notification failed: %v",err)}
  }

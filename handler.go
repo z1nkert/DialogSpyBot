@@ -70,6 +70,25 @@ func handleUpdate(
 
 		if err := saveMessageSnapshot(ctx, b, store, msg, "created", mediaMaxBytes); err != nil {
 			log.Printf("failed to save business message: %v", err)
+		} else if !isBusinessOwnerUser(ctx, store, msg.BusinessConnectionID, msg.Chat.ID, msg.From) {
+			mediaType, _, _, _ := extractMediaMetaFromMessage(msg)
+			if mediaType == "photo" || mediaType == "video" {
+				stored, found, getErr := store.Get(ctx, msg.BusinessConnectionID, msg.Chat.ID, msg.ID)
+				if getErr != nil {
+					log.Printf("failed to load saved incoming media: %v", getErr)
+				} else if found {
+					eventID, eventFound, eventErr := store.LatestEventID(ctx, msg.BusinessConnectionID, msg.Chat.ID, msg.ID, "created")
+					if eventErr != nil {
+						log.Printf("failed to find incoming media event: %v", eventErr)
+					} else if eventFound && (len(stored.MediaBytes) > 0 || stored.MediaFileID != "") {
+						notice := "📷 Сохранено новое фото\n<b>Чат:</b> " + escapeHTML(stored.ChatTitle)
+						if mediaType == "video" {
+							notice = "🎬 Сохранено новое видео\n<b>Чат:</b> " + escapeHTML(stored.ChatTitle)
+						}
+						notifySavedEvent(ctx, b, recipientIDsByConnection(ctx, store, msg.BusinessConnectionID), notice, stored.ConversationID, eventID, true)
+					}
+				}
+			}
 		}
 
 		if isBusinessOwnerUser(ctx, store, msg.BusinessConnectionID, msg.Chat.ID, msg.From) {
