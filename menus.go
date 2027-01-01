@@ -32,7 +32,7 @@ func showConversationActions(ctx context.Context, b *bot.Bot, store *MessageStor
 	if conversation.ChatUsername != "" { username = " · @" + strings.TrimPrefix(conversation.ChatUsername, "@") }
 	last := "нет данных"
 	if conversation.LastMessageAt != nil { last = conversation.LastMessageAt.Local().Format("02.01.2006 15:04") }
-	text := translateBotText(actorUserID, fmt.Sprintf("<b>%s</b>%s\n💬 Сообщений: <b>%d</b> · 📎 Медиа: <b>%d</b>\n🕒 Последняя активность: <code>%s</code>\n\nВыберите раздел:", escapeHTML(name), escapeHTML(username), conversation.MessageCount, conversation.MediaCount, last)
+	text := translateBotText(actorUserID, fmt.Sprintf("<b>%s</b>%s\n💬 Сообщений: <b>%d</b> · 📎 Медиа: <b>%d</b>\n🕒 Последняя активность: <code>%s</code>\n\nВыберите раздел:", escapeHTML(name), escapeHTML(username), conversation.MessageCount, conversation.MediaCount, last))
 	rows := [][]models.InlineKeyboardButton{
 		{{Text:translateBotText(actorUserID, "💬 История"), CallbackData:fmt.Sprintf("dialogspy:action:history:%d",conversationID)}, {Text:translateBotText(actorUserID, "🗑 Удалённые"), CallbackData:fmt.Sprintf("dialogspy:action:deleted:%d",conversationID)}},
 		{{Text:translateBotText(actorUserID, "🖼 Фото"), CallbackData:fmt.Sprintf("dialogspy:action:photo:%d",conversationID)}, {Text:translateBotText(actorUserID, "🎬 Видео"), CallbackData:fmt.Sprintf("dialogspy:action:video:%d",conversationID)}},
